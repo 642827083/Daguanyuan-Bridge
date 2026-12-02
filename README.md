@@ -6,7 +6,7 @@
   <a href="LICENSE"><img alt="Noncommercial License" src="https://img.shields.io/badge/license-Noncommercial-285dc5?style=flat-square"></a>
   <a href="https://github.com/642827083/Daguanyuan-Bridge/releases/latest"><img alt="正式版 1.2.6" src="https://img.shields.io/badge/release-v1.2.6-285dc5?style=flat-square"></a>
   <img alt="MarginNote 4.4.5 或以上" src="https://img.shields.io/badge/MarginNote-4.4.5%2B-142344?style=flat-square">
-  <img alt="题库：数学与 408" src="https://img.shields.io/badge/question_banks-Math%20%7C%20408-5274ae?style=flat-square">
+  <img alt="支持平台：macOS 和 iPadOS" src="https://img.shields.io/badge/platform-macOS%20%7C%20iPadOS-1d2a4a?style=flat-square">
 </p>
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
