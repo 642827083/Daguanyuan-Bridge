@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img alt="非商业许可" src="https://img.shields.io/badge/license-Noncommercial-285dc5?style=flat-square"></a>
   <a href="https://github.com/642827083/Daguanyuan-Bridge/releases/latest"><img alt="正式版 1.2.6" src="https://img.shields.io/badge/release-v1.2.6-285dc5?style=flat-square"></a>
   <img alt="MarginNote 4.4.5 或以上" src="https://img.shields.io/badge/MarginNote-4.4.5%2B-142344?style=flat-square">
   <img alt="题库：数学与 408" src="https://img.shields.io/badge/question_banks-Math%20%7C%20408-5274ae?style=flat-square">
@@ -72,3 +73,9 @@ npm run build:release
 
 - [mn-docs](https://mn-docs.museday.top)——社区维护的 MarginNote 插件 API 文档。
 - MarginNote 团队与 [MarginNote 中文社区](https://bbs.marginnote.com.cn)。
+
+## 📄 许可
+
+本项目的原创代码及配套文档允许非商业使用、修改和分发。分发时须保留版权与许可声明，商业用途须事先取得版权所有人的书面许可。[非商业使用许可](LICENSE)
+
+第三方材料适用各自的许可。[第三方许可声明](src/THIRD_PARTY_NOTICES.txt)
