@@ -1,13 +1,25 @@
-Daguanyuan Bridge 非商业使用许可
+Daguanyuan Bridge Noncommercial License
 
-版权所有 © 2026 乔木Joe（Joe233333）
+Copyright (c) 2026 Joe233333
 
-在遵守本许可的前提下，任何人均可免费为非商业目的使用、复制、修改和分发 Daguanyuan Bridge 的原创代码及配套文档，包括其修改版本。
+Subject to the terms of this license, anyone may use, copy, modify, and
+distribute the original source code and accompanying documentation of
+Daguanyuan Bridge, including modified versions, free of charge and solely
+for noncommercial purposes.
 
-未经版权所有人事先书面许可，不得将上述材料或其修改版本用于商业目的。商业用途包括出售、付费分发、捆绑在收费产品或服务中，以及为商业运营提供支持。
+Commercial use of these materials or modified versions requires prior
+written permission from the copyright holder. Commercial use includes
+selling the materials, charging for their distribution, bundling them
+with paid products or services, and using them to support commercial
+operations.
 
-分发副本、修改版本或上述材料的实质性部分时，须保留本版权声明和完整许可文本。
+When distributing copies, modified versions, or substantial portions of
+these materials, you must retain the copyright notice and the full text
+of this license.
 
-第三方材料适用各自的许可。随项目分发的第三方声明见 src/THIRD_PARTY_NOTICES.txt。
+Third-party materials are governed by their respective licenses. See
+src/THIRD_PARTY_NOTICES.txt for the notices distributed with this project.
 
-在适用法律允许的范围内，本项目按现状提供，版权所有人不作任何明示或默示保证，也不承担因使用本项目产生的损失或责任。
+To the extent permitted by applicable law, the project is provided as is,
+without express or implied warranties. The copyright holder is not liable
+for any loss or liability arising from use of the project.
