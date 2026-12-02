@@ -78,4 +78,4 @@ Usage notes and feedback are available in the [MarginNote Chinese community thre
 
 ## 📄 License
 
-[Noncommercial License](LICENSE) © 2026 [Joe233333](https://github.com/642827083)
+[Noncommercial License](LICENSE) © 2026 [Joe233333](https://github.com/642827083).
