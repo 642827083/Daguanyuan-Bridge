@@ -9,6 +9,8 @@
   <img alt="题库：数学与 408" src="https://img.shields.io/badge/question_banks-Math%20%7C%20408-5274ae?style=flat-square">
 </p>
 
+<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
+
 <h1 align="center">Daguanyuan Bridge</h1>
 
 **Daguanyuan Bridge（大观园桥接）** 是一个 MarginNote 4 插件。你可以在同一个学习界面浏览大观园数学题库和 408 真题，把题目导进脑图，再从网页定位题卡，或从题卡回到原题。
