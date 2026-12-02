@@ -76,8 +76,6 @@ npm run build:release
 - [mn-docs](https://mn-docs.museday.top)——社区维护的 MarginNote 插件 API 文档。
 - MarginNote 团队与 [MarginNote 中文社区](https://bbs.marginnote.com.cn)。
 
-## 📄 License
+## 📄 许可
 
-You may use, modify, and distribute the project's original code and documentation for noncommercial purposes. Keep the copyright notice and full license text when redistributing. Commercial use requires prior written permission from the copyright holder. [Noncommercial License](LICENSE)
-
-Third-party materials are governed by their respective licenses. [Third-party notices](src/THIRD_PARTY_NOTICES.txt)
+[非商业许可](LICENSE) © 2026 乔木Joe

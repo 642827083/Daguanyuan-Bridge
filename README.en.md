@@ -31,26 +31,24 @@
 
 1. Use **MarginNote 4.4.5 or later**. In MarginNote's extension settings, turn on **Allow uncertified extensions**.
 2. Download the latest **.mnaddon** package from [GitHub Releases](https://github.com/642827083/Daguanyuan-Bridge/releases/latest). Open it with MarginNote and follow the installation prompts.
-3. Open a study set and select **Daguanyuan Bridge** from the extension toolbar. Before importing math questions, sign in to the question bank on the extension's Math tab (**数学**).
+3. Open a study set and select **Daguanyuan Bridge** from the extension toolbar. Before importing math questions, sign in to the question bank on the extension's **Math** tab.
 
 ## 🧭 Quick reference
 
-The Chinese labels below match the controls in the extension.
-
 | To do this | Use these controls |
 | --- | --- |
-| **Link a website category to the mind map** | Select the target card and open the category page. From the **⋯** menu in the lower-right corner, choose **绑定分类** (Link Category). |
-| **Import a category or selected questions** | From the **⋯** menu, choose **导入题目** (Import Questions) or **选题导入** (Import Selected Questions). For filters across categories, use the **导入** (Import) tab. |
-| **Find an imported card from the website** | On the question page, choose **定位卡片** (Locate Card). If several cards match, select the one you want. |
-| **Open a question from the mind map** | Use **查看原题** (Open Original Question) on the card. You can also enable **显示定位题目** (Show Locate Question) in **设置 → 题型工具** (Settings → Category Tools), then use **定位题目** (Locate Question). |
-| **Watch video explanations inside MarginNote** | Install MN Browser and enable the integration under **设置 → 题目工具** (Settings → Question Tools). By default, the system handles Bilibili links. |
-| **Open the website's AI tutor from Focus Switch** | Choose **问 AI** (Ask AI) in a version of Focus Switch that supports this action. The extension checks the question's identity and opens its tutor. You submit the prompt yourself. |
+| **Link a website category to the mind map** | Select the target card and open the category page. From the **⋯** menu in the lower-right corner, choose **Link Category**. |
+| **Import a category or selected questions** | From the **⋯** menu, choose **Import Questions** or **Import Selected Questions**. For filters across categories, use the **Import** tab. |
+| **Find an imported card from the website** | On the question page, choose **Locate Card**. If several cards match, select the one you want. |
+| **Open a question from the mind map** | Use **Open Original Question** on the card. You can also enable **Show Locate Question** under **Settings → Category Tools**, then use **Locate Question**. |
+| **Watch video explanations inside MarginNote** | Install MN Browser and enable the integration under **Settings → Question Tools**. By default, the system handles Bilibili links. |
+| **Open the website's AI tutor from Focus Switch** | Choose **Ask AI** in a version of Focus Switch that supports this action. The extension checks the question's identity and opens its tutor. You submit the prompt yourself. |
 
 ## 🔒 Data and privacy
 
 - The extension uses the active website session to access question banks. Settings and category links are stored on your device.
 - Updating a mastery rating changes the learning status on the corresponding website account. Adding an image note uploads the clipboard image to the corresponding question's notes.
-- Diagnostic logs stay on your device. To share a log when reporting a problem, copy or export it from **设置 → 关于插件 → 诊断日志** (Settings → About → Diagnostic Logs).
+- Diagnostic logs stay on your device. To share a log when reporting a problem, copy or export it from **Settings → About → Diagnostic Logs**.
 
 ## ⚠️ Limitations
 
@@ -71,7 +69,7 @@ npm run build:release
 
 ## 💬 Help and feedback
 
-Usage notes and feedback are available in the [MarginNote Chinese community thread](https://bbs.marginnote.com.cn/t/topic/68358). The extension's **设置 → 关于插件** (Settings → About) also links to the guide, video tutorial, and diagnostic logs.
+Usage notes and feedback are available in the [MarginNote Chinese community thread](https://bbs.marginnote.com.cn/t/topic/68358). The extension's **Settings → About** section also links to the guide, video tutorial, and diagnostic logs.
 
 ## 🙏 Acknowledgments
 
@@ -80,6 +78,4 @@ Usage notes and feedback are available in the [MarginNote Chinese community thre
 
 ## 📄 License
 
-You may use, modify, and distribute the project's original code and documentation for noncommercial purposes. Keep the copyright notice and full license text when redistributing. Commercial use requires prior written permission from the copyright holder. [Noncommercial License](LICENSE)
-
-Third-party materials are governed by their respective licenses. [Third-party notices](src/THIRD_PARTY_NOTICES.txt)
+[Noncommercial License](LICENSE) © 2026 Joe233333
