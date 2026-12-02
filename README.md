@@ -67,10 +67,6 @@ npm run build:release
 
 `npm run build` 在仓库根目录生成 `Daguanyuan Bridge Test.mnaddon`。正式构建生成 `Daguanyuan Bridge-v<版本号>.mnaddon`，同名安装包已存在时会停止构建。发版时保持 `package.json`、`package-lock.json` 和 `src/mnaddon.json` 的版本一致。
 
-## 💬 说明与反馈
-
-使用说明和反馈请见 [MarginNote 中文社区帖子](https://bbs.marginnote.com.cn/t/topic/68358)。插件内的「设置 → 关于插件」也提供说明、视频教程和诊断日志入口。
-
 ## 🙏 致谢
 
 - [mn-docs](https://mn-docs.museday.top)——社区维护的 MarginNote 插件 API 文档。

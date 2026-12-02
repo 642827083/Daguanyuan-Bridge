@@ -67,10 +67,6 @@ npm run build:release
 
 `npm run build` creates `Daguanyuan Bridge Test.mnaddon` in the repository root. The release build creates `Daguanyuan Bridge-v<version>.mnaddon` and stops if a package with that name already exists. Release versions must match in `package.json`, `package-lock.json`, and `src/mnaddon.json`.
 
-## 💬 Help and feedback
-
-Usage notes and feedback are available in the [MarginNote Chinese community thread](https://bbs.marginnote.com.cn/t/topic/68358). The extension's **Settings → About** section also links to the guide, video tutorial, and diagnostic logs.
-
 ## 🙏 Acknowledgments
 
 - [mn-docs](https://mn-docs.museday.top), the community-maintained MarginNote extension API documentation.
