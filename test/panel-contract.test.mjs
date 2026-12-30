@@ -46,13 +46,13 @@ test("工具栏与网站跳转仍保留", () => {
   assert.match(addonSource, /openDaguanyuanQuestion\(self\.panelController, route\)/);
 });
 
-test('隐藏的导入页不加载或恢复，旧入口返回当前题库并停止旧任务，独立网页通信仍隔离', () => {
+test('取消隐藏的导入页可加载与恢复，切回题库会停止旧任务，独立网页通信仍隔离', () => {
   let methods, htmlLoads = 0, resumes = 0, bridgeContext;
   const button = () => ({ layer: {}, setTitleColorForState() {} });
   const controller = { activePage: 'math', currentContentPage: 'math', settingsPage: {}, categoryManagerPage: {},
     homeButton: button(), os408Button: button(), importButton: button(), settingsButton: button(), importReportView: { hidden: false },
-    webView: { loadRequest() { throw Error('不应重载原网页'); } },
-    importWebView: { loadHTMLStringBaseURL(html, base) { assert.equal(html, '<html>导入页</html>'); assert.equal(base, null); htmlLoads++; },
+    webView: { hidden: false, loadRequest() { throw Error('不应重载原网页'); } },
+    importWebView: { hidden: true, loadHTMLStringBaseURL(html, base) { assert.equal(html, '<html>导入页</html>'); assert.equal(base, null); htmlLoads++; },
       evaluateJavaScript(script, cb) { assert.match(script, /resume/); resumes++; cb(); } } };
   const context = { self: controller,
     JSB: { defineClass(name, value) { methods = value; return {}; } },
@@ -64,17 +64,20 @@ test('隐藏的导入页不加载或恢复，旧入口返回当前题库并停�
   };
   vm.runInNewContext(panelSource, context);
   methods.openImport();
-  assert.equal(controller.activePage, 'math'); assert.equal(controller.webView.hidden, false);
-  assert.equal(controller.importWebView.hidden, true);
-  assert.equal(htmlLoads, 0);
+  assert.equal(controller.activePage, 'import'); assert.equal(controller.webView.hidden, true);
+  assert.equal(controller.importWebView.hidden, false);
+  assert.equal(htmlLoads, 1);
+  assert.equal(controller.importReportView.hidden, true);
+  methods.openImport();
+  assert.equal(htmlLoads, 1); assert.equal(resumes, 1);
   const allowed = address => methods.webViewShouldStartLoadWithRequestNavigationType(controller.importWebView, { URL: { absoluteString: address } });
   assert.equal(allowed('daguanyuanbridge://ui?payload=test'), false);
   assert.equal(bridgeContext.webView, controller.importWebView); assert.equal(bridgeContext.isImportWorkspace, true);
   assert.equal(allowed('about:blank'), true); assert.equal(allowed('https://example.com'), false);
   controller.importWorkspaceTask = { cancelled: false }; methods.openDaguanyuan();
-  assert.equal(controller.webView.hidden, false); assert.equal(controller.importWebView.hidden, true);
+  assert.equal(controller.activePage, 'math'); assert.equal(controller.webView.hidden, false); assert.equal(controller.importWebView.hidden, true);
   assert.equal(controller.importWorkspaceTask.cancelled, true);
   controller.currentContentPage = '408'; methods.openImport();
-  assert.equal(controller.activePage, '408'); assert.equal(controller.importWebView.hidden, true);
-  assert.equal(htmlLoads, 0); assert.equal(resumes, 0);
+  assert.equal(controller.activePage, 'import'); assert.equal(controller.importWebView.hidden, false);
+  assert.equal(htmlLoads, 1); assert.equal(resumes, 2);
 });

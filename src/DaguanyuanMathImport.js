@@ -53,6 +53,12 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
     return { id, url: route ? route.url : "", noteId: noteId(note) };
   }
 
+  function linkedMathVersion(link) {
+    if (!link || !link.url || typeof __DAGUANYUAN_MATH_SITE_GLOBAL__ === 'undefined') return 1;
+    const address = __DAGUANYUAN_MATH_SITE_GLOBAL__.page(link.url);
+    return address && address.version === 2 ? 2 : 1;
+  }
+
   function notebookContext(addon) {
     const application = Application.sharedInstance();
     const study = application.studyController(addon && addon.window);
@@ -119,9 +125,9 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
     });
   }
 
-  function focusQuestion(addon, questionId, provider) {
+  function focusQuestion(addon, questionId, provider, siteVersion) {
     const id = __DAGUANYUAN_MATH_API_GLOBAL__.positiveInteger(questionId, "题目 ID");
-    return __DAGUANYUAN_CARD_LOCATOR_GLOBAL__.locate(addon, id, provider);
+    return __DAGUANYUAN_CARD_LOCATOR_GLOBAL__.locate(addon, id, provider, siteVersion);
   }
 
   function createNote(title, context) {
@@ -234,7 +240,9 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
     const matches = nativeItems(parent.childNotes).map(liveNote).filter(function (child) {
       if (!child || noteId(value(child, "parentNote")) !== parentId) return false;
       const link = linkedQuestion(child);
-      return link && (link.provider || "math") === provider && link.id === Number(questionId);
+      if (!link || (link.provider || "math") !== provider || link.id !== Number(questionId)) return false;
+      // 新版 Q 编号映射为数字后可能与旧题号相同，按原题链接区分新旧题卡。
+      return context.siteVersion !== 2 || linkedMathVersion(link) === 2;
     });
     if (matches.length > 1) throw new Error("目标分类下有多张相同题卡，请先整理后重试");
     return matches[0] || null;
@@ -463,11 +471,12 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
     return isNew ? true : 'answerAdded';
   }
 
-  function preparedSingleSession(addon, provider, position) {
+  function preparedSingleSession(addon, provider, position, siteVersion) {
     if (provider !== "math" && provider !== "408") throw new Error("题目来源无效");
     position = position || "child";
     if (position !== "child" && position !== "sibling") throw new Error("导入本题位置无效");
     const context = notebookContext(addon);
+    context.siteVersion = Number(siteVersion) === 2 ? 2 : 1;
     const selected = value(context.notebookController, "focusNote");
     const selectedId = noteId(selected);
     const notebookId = String(value(context.notebookController, "notebookId"));
@@ -506,7 +515,8 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
       }).filter(function (child) {
         if (!child || noteId(value(child, "parentNote")) !== parentId) return false;
         const link = linkedQuestion(child);
-        return link && (link.provider || "math") === provider && link.id === Number(id);
+        if (!link || (link.provider || "math") !== provider || link.id !== Number(id)) return false;
+        return provider !== 'math' || linkedMathVersion(link) === context.siteVersion;
       });
       if (matches.length > 1) throw new Error("所选父卡片下有多张相同题卡，请先整理后重试");
       return matches[0] || null;
@@ -522,6 +532,7 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
         if (existing) return false;
         if (provider === "408" && (!category || !/^https:\/\/www\.408os\.cn\/exercise\?/.test(category.url))) throw new Error("408 题目页面信息无效");
         const url = provider === "408" ? `${category.url}&questionId=${id}`
+          : Number(question.siteVersion) === 2 || context.siteVersion === 2 ? __DAGUANYUAN_MATH_SITE_GLOBAL__.questionURL('Q' + id)
           : category && __DAGUANYUAN_MATH_SITE_GLOBAL__.supports(category.url, 'category')
             ? `${category.url}?questionId=${id}` : questionURL(question.categoryId, id);
         const markdown = questionMarkdown(question);
@@ -614,7 +625,7 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
   function importQuestions(addon, rawIds, onProgress, categoryIdsByQuestion, existingContext, check, content) {
     const ids = normalizeIds(rawIds);
     const context = existingContext || notebookContext(addon);
-    const routes = context.categoryRoutes || __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__;
+    let routes = context.categoryRoutes || __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__;
     const readImage = typeof __DAGUANYUAN_MATH_IMAGES_GLOBAL__ !== 'undefined' ? __DAGUANYUAN_MATH_IMAGES_GLOBAL__.reader(addon.panelController, check) : undefined;
     const result = { createdCount: 0, answerAddedCount: 0, skippedCount: 0, failed: [] };
     // 列表已给出分类时先查重，已有题卡无需再次请求题干、答案或图片。
@@ -648,7 +659,21 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
       if (check) check();
       if (offset >= pending.length) return Promise.resolve();
       return Promise.all(pending.slice(offset, offset + 3).map(function (id) {
-        return __DAGUANYUAN_MATH_API_GLOBAL__.questionDetail(id, content, readImage, checkRequest, addon.panelController).then(function (question) {
+        const detail = context.siteVersion === 2
+          ? __DAGUANYUAN_MATH_API_GLOBAL__.v2QuestionDetail(id, content, readImage, checkRequest, addon.panelController,
+            { listId: context.v2ListId || '', listKind: context.v2ListKind || '', directoryPath: context.v2DirectoryPath || [] })
+          : __DAGUANYUAN_MATH_API_GLOBAL__.questionDetail(id, content, readImage, checkRequest, addon.panelController);
+        return detail.then(function (question) {
+          // 导入页指定了题卡归属路径时优先使用，保证与左侧勾选的题单目录一致。
+          const override = context.siteVersion === 2 && context.v2PathsById && context.v2PathsById[question && question.id];
+          if (override) {
+            const api = __DAGUANYUAN_MATH_API_GLOBAL__, targetPath = api.v2NormalizePath(override);
+            if (targetPath.length) {
+              question.categoryPathArray = targetPath;
+              question.categoryPath = targetPath.join(' / ');
+              question.categoryId = api.v2PathId(targetPath);
+            }
+          }
           readyById[id] = question;
         }).catch(function (error) {
           if (error.stopImport) { stoppedError = error; throw error; }
@@ -663,6 +688,14 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
     return fetchWave(0).then(function () {
       if (check) check();
       const ready = pending.map(function (id) { return readyById[id]; }).filter(Boolean);
+      if (context.siteVersion === 2 && ready.length) {
+        // 新版没有旧分类接口，按题目真实目录路径临时建立合成分类节点供写入器复用。
+        const paths = ready.map(function (question) { return question.categoryPathArray || []; });
+        const records = __DAGUANYUAN_MATH_API_GLOBAL__.v2RecordsForPaths(paths);
+        if (!records.length) throw new Error('新版题目的分类目录为空，无法建卡');
+        context.categoryRoutes = __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.forCatalog({ records: records, updatedAt: new Date().toISOString().slice(0, 10) });
+        routes = context.categoryRoutes;
+      }
       let written = 0;
       let root;
       for (let offset = 0; offset < ready.length; offset += 10) {
@@ -677,7 +710,8 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
                 ? __DAGUANYUAN_MATH_API_GLOBAL__.positiveInteger(categoryIdsByQuestion[question.id], "所选分类 ID") : 0;
               const route = routeForQuestion(question, selectedCategoryId, routes);
               if (route.status !== "resolved") throw new Error("题目分类未收录，请先更新分类数据");
-              const url = questionURL(route.categoryId, question.id, routes);
+              const url = context.siteVersion === 2 ? __DAGUANYUAN_MATH_SITE_GLOBAL__.questionURL('Q' + question.id)
+                : questionURL(route.categoryId, question.id, routes);
               const existing = findQuestionAtPath(context, route.path, question.id, "math");
               if (!existing) questionMarkdown(question);
               if (!existing && content === 'questionAnswer') answerComments(question);
@@ -790,14 +824,22 @@ var __DAGUANYUAN_MATH_IMPORT_GLOBAL__ = (function () {
     });
   }
 
-  function preparedMathSession(addon, categoryRecords) {
+  function preparedMathSession(addon, categoryRecords, options) {
     const context = notebookContext(addon);
     // 导入使用当前在线筛选得到的目录，不覆盖用户手动下载的分类数据。
     if (categoryRecords) context.categoryRoutes = __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.forCatalog({ records: categoryRecords });
+    const settings = options || {};
+    if (Number(settings.siteVersion) === 2) {
+      context.siteVersion = 2;
+      context.v2ListId = settings.listId || '';
+      context.v2ListKind = settings.listKind || '';
+      context.v2DirectoryPath = Array.isArray(settings.directoryPath) ? settings.directoryPath.slice() : [];
+    } else context.siteVersion = 1;
     requireImportUtils();
     return {
       targetTitle: targetTitle(context),
       check: function () { assertCurrentContext(addon, context); },
+      setV2Paths: function (map) { context.v2PathsById = map || {}; },
       importQuestions: function (ids, categories, content, onProgress, check) {
         return importQuestions(addon, ids, onProgress, categories, context, check, content);
       },

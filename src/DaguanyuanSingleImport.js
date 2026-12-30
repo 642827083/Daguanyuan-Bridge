@@ -23,6 +23,7 @@ var __DAGUANYUAN_SINGLE_IMPORT_GLOBAL__ = (function () {
     if (target.provider === "math") {
       if (!__DAGUANYUAN_MATH_SITE_GLOBAL__.supports(target.url, 'question')) throw new Error("请在数学题目页导入本题");
       target.id = __DAGUANYUAN_MATH_API_GLOBAL__.positiveInteger(target.id, "题目 ID");
+      target.siteVersion = __DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(target.url) === 2 ? 2 : 1;
     } else if (target.provider === "408") {
       if (!/^https:\/\/www\.408os\.cn\/exercise\?/.test(target.url)) throw new Error("请在 408 题目页导入本题");
       target.year = __DAGUANYUAN_MATH_API_GLOBAL__.positiveInteger(target.year, "题目年份");
@@ -31,7 +32,7 @@ var __DAGUANYUAN_SINGLE_IMPORT_GLOBAL__ = (function () {
     return target;
   }
 
-  function readMathQuestion(id, controller) {
+  function readMathQuestion(id, controller, siteVersion) {
     return new Promise(function (resolve, reject) {
       let settled = false;
       const timer = NSTimer.scheduledTimerWithTimeInterval(75, false, function () {
@@ -48,14 +49,17 @@ var __DAGUANYUAN_SINGLE_IMPORT_GLOBAL__ = (function () {
       }
       try {
         const readImage = typeof __DAGUANYUAN_MATH_IMAGES_GLOBAL__ !== 'undefined' ? __DAGUANYUAN_MATH_IMAGES_GLOBAL__.reader(controller) : undefined;
-        __DAGUANYUAN_MATH_API_GLOBAL__.questionDetail(id, 'question', readImage, undefined, controller).then(function (question) { finish(question); }, function (error) { finish(null, error); });
+        const reading = Number(siteVersion) === 2
+          ? __DAGUANYUAN_MATH_API_GLOBAL__.v2QuestionDetail(id, 'question', readImage, undefined, controller, {})
+          : __DAGUANYUAN_MATH_API_GLOBAL__.questionDetail(id, 'question', readImage, undefined, controller);
+        reading.then(function (question) { finish(question); }, function (error) { finish(null, error); });
       } catch (error) { finish(null, error); }
     });
   }
 
   function importQuestion(controller, target, requestedPosition, beforeImport, onProgress) {
     // 在任何异步读取开始前固定所选卡片和导入位置，后续切换选择或设置不改变本次落点。
-    const session = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.preparedSingleSession(controller.addon, target.provider, requestedPosition || position());
+    const session = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.preparedSingleSession(controller.addon, target.provider, requestedPosition || position(), target.provider === 'math' ? target.siteVersion : 1);
     if (target.provider === "408") return __DAGUANYUAN_408_IMPORT_GLOBAL__.importSingle(controller, target, session, beforeImport, onProgress);
     const result = { total: 1, createdCount: 0, answerAddedCount: 0, skippedCount: 0, failed: [] };
     if (session.hasQuestion(target.id)) {
@@ -63,7 +67,7 @@ var __DAGUANYUAN_SINGLE_IMPORT_GLOBAL__ = (function () {
     }
     let stage = "读取题目图文";
     let source = "";
-    return readMathQuestion(target.id, controller).then(function (question) {
+    return readMathQuestion(target.id, controller, target.siteVersion).then(function (question) {
       if (!question || question.id !== target.id) throw new Error("数学题目 ID 与所点击题目不一致");
       source = question.source;
       return Promise.resolve(typeof beforeImport === "function" ? beforeImport({

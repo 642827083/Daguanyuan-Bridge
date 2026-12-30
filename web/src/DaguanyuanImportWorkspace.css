@@ -20,14 +20,15 @@ h2 { margin-bottom: 4px; font-size: 17px; }
 fieldset { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 legend { width: 100%; margin-bottom: 10px; font-size: 13px; font-weight: 700; }
 .scope-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.list-category-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .exam-subject-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .exam-subject-tabs button { padding-inline: 2px; font-size: 13px; }
 .catalog-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 #organization408 { margin-bottom: 12px; }
 #organization408 button { flex: 1; }
-.scope-tabs button { padding-inline: 4px; }
-.scope-tabs button, .catalog-tabs button, .exam-subject-tabs button { color: var(--text); }
-.scope-tabs button[aria-pressed="true"], .catalog-tabs button[aria-pressed="true"], .exam-subject-tabs button[aria-pressed="true"] { border-color: var(--selection-border); background: var(--selection); color: var(--accent); font-weight: 600; }
+.scope-tabs button, .list-category-tabs button { padding-inline: 4px; }
+.scope-tabs button, .list-category-tabs button, .catalog-tabs button, .exam-subject-tabs button { color: var(--text); }
+.scope-tabs button[aria-pressed="true"], .list-category-tabs button[aria-pressed="true"], .catalog-tabs button[aria-pressed="true"], .exam-subject-tabs button[aria-pressed="true"] { border-color: var(--selection-border); background: var(--selection); color: var(--accent); font-weight: 600; }
 .organization-hint { margin-bottom: 20px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .knowledge-node .knowledge-tree { padding-left: 13px; }
 .knowledge-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 28px; align-items: center; min-height: 36px; font-size: 13px; line-height: 1.5; }

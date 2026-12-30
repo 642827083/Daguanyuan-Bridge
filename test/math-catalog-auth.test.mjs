@@ -139,6 +139,9 @@ test('数学分类从已登录网页读取，原生未认证接口返回 -1012 �
   };
   vm.createContext(context);
   for (const name of ['DaguanyuanImportSelection', 'DaguanyuanMathApi', 'DaguanyuanImportWorkspace']) vm.runInContext(source('src/' + name + '.js'), context);
+  // 本用例验证旧分类接口在原生未认证时改由已登录网页读取的分支；v2 导入页另有测试。
+  delete context.__DAGUANYUAN_MATH_API_GLOBAL__.v2WorkspaceCategories;
+  delete context.__DAGUANYUAN_MATH_API_GLOBAL__.v2WorkspaceQuestionPage;
   const { records } = await context.__DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__.loadCatalog(controller, { scope: 'exam', examSubject: 'math_2' });
   assert.deepEqual(JSON.parse(JSON.stringify(records)), [[1, 0, '高等数学']]);
   assert.equal(nativeRequests, 0); assert.ok(calls.some(s => s.includes('.release(')));

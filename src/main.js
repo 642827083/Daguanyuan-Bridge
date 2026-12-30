@@ -37,8 +37,6 @@ JSB.require("DaguanyuanImportWorkspace");
 JSB.require("WebBridgeCommands");
 JSB.require("DaguanyuanRetestBridge");
 JSB.require("DaguanyuanWebsiteBridge");
-JSB.require("DaguanyuanNotePaste");
-JSB.require("Daguanyuan408NotePaste");
 JSB.require("DaguanyuanVideoBrowser");
 JSB.require("DaguanyuanPluginIntegrationSettings");
 JSB.require("DaguanyuanCategoryMappingStore");

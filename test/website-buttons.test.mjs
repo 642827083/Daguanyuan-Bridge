@@ -57,7 +57,7 @@ test('408 单题按钮位于分值右侧，点击捕获当前题号，翻题后�
   assert.equal(row.querySelector('[data-daguanyuan-single-import]'), null);
 });
 
-test('数学的来源无论是视频按钮还是文本，三个工具均紧接来源右侧并位于分类路径之前', () => {
+test('数学的来源无论是视频按钮还是文本，两个工具均紧接来源右侧并位于分类路径之前', () => {
   for (const sourceTag of ['button', 'span']) {
     const page = browser('cxyonly.fans', '/math/practice/1');
     page.context.window.location.href = 'https://cxyonly.fans/math/practice/1';
@@ -74,15 +74,20 @@ test('数学的来源无论是视频按钮还是文本，三个工具均紧接�
     vm.runInContext(bridge.practiceScript(true, true), page.context); page.runSync();
     vm.runInContext(bridge.singleImportScript(true), page.context); page.runSync();
     const tools = () => metadata.children.filter(b => b.getAttribute('data-daguanyuan-question-target') !== null);
-    assert.deepEqual(tools().map(b => b.textContent), ['定位卡片', '添加笔记', '导入本题']);
+    assert.deepEqual(tools().map(b => b.textContent), ['定位卡片', '导入本题']);
     assert.equal(tools()[0].previousElementSibling === sourceLabel, true);
-    assert.equal(path.previousElementSibling === tools()[2], true);
+    assert.equal(path.previousElementSibling === tools()[1], true);
     sourceLabel.handlers.click(); assert.equal(opened, true);
+    assert.equal(page.context.window.__DAGUANYUAN_QUESTION_TOOLS__.finishNotePaste, undefined);
     vm.runInContext(bridge.practiceScript(true, false), page.context); page.runSync();
     assert.deepEqual(tools().map(b => b.textContent), ['定位卡片', '导入本题']);
     assert.equal(tools()[0].previousElementSibling === sourceLabel, true);
     vm.runInContext(bridge.singleImportScript(false), page.context); page.runSync();
     assert.equal(tools().length, 1); assert.equal(tools()[0].previousElementSibling === sourceLabel, true);
+    // 第二参数为 true 也不再显示添加笔记，定位关闭后只剩导入本题。
+    vm.runInContext(bridge.singleImportScript(true), page.context); page.runSync();
+    vm.runInContext(bridge.practiceScript(false, true), page.context); page.runSync();
+    assert.deepEqual(tools().map(b => b.textContent), ['导入本题']);
   }
 });
 
@@ -102,6 +107,7 @@ function browser(hostname, pathname, search = "") {
       },
       getAttribute(name) { return this.attributes[name] ?? null; },
       setAttribute(name, value) { this.attributes[name] = value; },
+      remove() { if (this.parentNode) this.parentNode.removeChild(this); },
       appendChild(child) { child.parentNode = this; this.children.push(child); },
       insertBefore(child, sibling) {
         if (child.parentNode) child.parentNode.removeChild(child);
@@ -136,6 +142,24 @@ function browser(hostname, pathname, search = "") {
           if (nested) return nested;
         }
         return null;
+      },
+      querySelectorAll(selector) {
+        const found = [];
+        const parts = selector.split(',').map(part => part.trim());
+        const matchesPart = (node, part) => {
+          const attribute = part.match(/^\[([^\]]+)\]$/);
+          return Boolean((attribute && node.getAttribute(attribute[1]) !== null)
+            || (part.startsWith('.') && String(node.getAttribute('class') || '').split(' ').includes(part.slice(1)))
+            || part.toUpperCase() === node.tagName);
+        };
+        function visit(node) {
+          for (const child of node.children) {
+            if (parts.some(part => matchesPart(child, part))) found.push(child);
+            visit(child);
+          }
+        }
+        visit(this);
+        return found;
       },
       addEventListener(name, callback) { this.handlers[name] = callback; },
     };
@@ -177,9 +201,15 @@ function browser(hostname, pathname, search = "") {
       querySelectorAll(selector) {
         if (selector.startsWith("[data-learning-question-id], article.question-document[data-question-id]") || selector === '.question-card') return rows;
         const found = [];
-        const attribute = selector.match(/^\[([^\]]+)\]$/);
+        const parts = selector.split(',').map(part => part.trim());
+        function matchesPart(node, part) {
+          const attribute = part.match(/^\[([^\]]+)\]$/);
+          return Boolean((attribute && node.getAttribute(attribute[1]) !== null)
+            || (part.startsWith('.') && String(node.getAttribute('class') || '').split(' ').includes(part.slice(1)))
+            || part.toUpperCase() === node.tagName);
+        }
         function visit(node) {
-          if (attribute && node.getAttribute(attribute[1]) !== null) found.push(node);
+          if (node !== body && parts.some(part => matchesPart(node, part))) found.push(node);
           node.children.forEach(visit);
         }
         visit(body);
@@ -200,7 +230,7 @@ function browser(hostname, pathname, search = "") {
   return { context, body, main, contextBox, categorySelector, exerciseLeft, modeSwitch, rows, element, runSync };
 }
 
-test('408 题本显示三个单题工具，翻题回传当前题号，始终隐藏导入当前题目', () => {
+test('408 题本显示两个单题工具，翻题回传当前题号，始终隐藏导入当前题目', () => {
   for (const query of ['?mode=collection&collectionId=4&collectionName=不会题本', '?mode=collection&collectionId=8&collectionName=不熟题本&year=2026']) {
     const page = browser('www.408os.cn', '/exercise', query);
     page.context.window.location.href = 'https://www.408os.cn/exercise' + query;
@@ -212,9 +242,9 @@ test('408 题本显示三个单题工具，翻题回传当前题号，始终隐�
     vm.runInContext(bridge.practiceScript(true, true), page.context); page.runSync();
     vm.runInContext(bridge.singleImportScript(true), page.context); page.runSync();
     const buttons = metadata.children.filter(item => item.tagName === 'BUTTON');
-    assert.deepEqual(buttons.map(item => item.textContent), ['定位卡片', '添加笔记', '导入本题']);
+    assert.deepEqual(buttons.map(item => item.textContent), ['定位卡片', '导入本题']);
     year.textContent = '2024'; number.textContent = '第13题';
-    for (const [index, finish] of [[0, 'finishLocate'], [1, 'finishNotePaste'], [2, 'finishImport']]) {
+    for (const [index, finish] of [[0, 'finishLocate'], [1, 'finishImport']]) {
       buttons[index].handlers.click.call(buttons[index], { preventDefault() {}, stopPropagation() {} });
       const target = JSON.parse(decodeURIComponent(page.body.children.at(-1).src.split('payload=')[1]));
       assert.equal(target.year, 2024); assert.equal(target.number, 13); assert.equal(target.url, page.context.window.location.href);
@@ -224,11 +254,11 @@ test('408 题本显示三个单题工具，翻题回传当前题号，始终隐�
     assert.equal(page.body.querySelector('[data-daguanyuan-import-category]'), null);
     assert.equal(page.body.querySelector('[data-daguanyuan-bind-category-wrap]'), null);
     vm.runInContext(bridge.singleImportScript(false), page.context); page.runSync();
-    assert.deepEqual(metadata.children.filter(item => item.tagName === 'BUTTON').map(item => item.textContent), ['定位卡片', '添加笔记']);
+    assert.deepEqual(metadata.children.filter(item => item.tagName === 'BUTTON').map(item => item.textContent), ['定位卡片']);
   }
 });
 
-test('数学和 408 三个工具统一排列、统一描边样式，开关互不覆盖', () => {
+test('数学和 408 两个工具统一排列、统一描边样式，开关互不覆盖', () => {
   for (const provider of ['math', '408']) {
     const page = browser(provider === 'math' ? 'cxyonly.fans' : 'www.408os.cn', provider === 'math' ? '/math/practice/1' : '/exercise', '?year=2026');
     page.context.window.location.href = provider === 'math' ? 'https://cxyonly.fans/math/practice/1' : 'https://www.408os.cn/exercise?year=2026';
@@ -243,26 +273,26 @@ test('数学和 408 三个工具统一排列、统一描边样式，开关互不
     const buttons = () => metadata.children.filter(n => n.tagName === 'BUTTON');
     vm.runInContext(bridge.singleImportScript(true), page.context); page.runSync();
     vm.runInContext(bridge.practiceScript(true, true), page.context); page.runSync();
-    assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片', '添加笔记', '导入本题']);
+    assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片', '导入本题']);
     assert.equal(buttons()[0].previousElementSibling === score, true);
     assert.equal(new Set(buttons().map(b => b.style.cssText)).size, 1);
-    assert.match(buttons()[2].style.cssText, /background:#fff/);
+    assert.match(buttons()[1].style.cssText, /background:#fff/);
     for (let i = 0; i < 3; i += 1) {
       vm.runInContext(bridge.practiceScript(true, true), page.context); page.runSync();
       vm.runInContext(bridge.singleImportScript(true), page.context); page.runSync();
     }
-    assert.equal(buttons().length, 3);
+    assert.equal(buttons().length, 2);
     vm.runInContext(bridge.singleImportScript(false), page.context); page.runSync();
-    assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片', '添加笔记']);
+    assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片']);
     vm.runInContext(bridge.practiceScript(false, true), page.context); page.runSync();
-    assert.deepEqual(buttons().map(b => b.textContent), ['添加笔记']);
+    assert.deepEqual(buttons(), []);
     vm.runInContext(bridge.singleImportScript(true), page.context); page.runSync();
     vm.runInContext(bridge.practiceScript(true, false), page.context); page.runSync();
     assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片', '导入本题']);
   }
 });
 
-test('408 定位与添加笔记发送独立来源及最新题号，完成后恢复按钮', () => {
+test('408 定位卡片发送独立来源及最新题号，完成后恢复按钮', () => {
   const page = browser('www.408os.cn', '/exercise', '?knowledgeId=125');
   page.context.window.location.href = 'https://www.408os.cn/exercise?knowledgeId=125';
   const row = page.element('div', { class: 'question-card' }), metadata = page.element('div', { class: 'header-tags' });
@@ -270,7 +300,7 @@ test('408 定位与添加笔记发送独立来源及最新题号，完成后恢�
   year.textContent = '2026'; number.textContent = '第44题'; metadata.appendChild(year); metadata.appendChild(number); row.appendChild(metadata);
   page.main.appendChild(row); page.rows.push(row);
   vm.runInContext(page.context.__DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__.practiceScript(true, true), page.context); page.runSync();
-  for (const [key, command, finish] of [['locate-card', 'locate-card', 'finishLocate'], ['add-note', 'add-note', 'finishNotePaste']]) {
+  for (const [key, command, finish] of [['locate-card', 'locate-card', 'finishLocate']]) {
     const button = row.querySelector('[data-daguanyuan-408-' + key + ']');
     number.textContent = '第45题';
     button.handlers.click.call(button, { preventDefault() {}, stopPropagation() {} });
@@ -370,7 +400,7 @@ test("题目页定位卡片开关可即时隐藏并重新显示按钮", () => {
   assert.ok(row.querySelector("[data-daguanyuan-practice-locate-card]"));
 });
 
-test("添加笔记按钮紧邻定位卡片且两个开关独立", () => {
+test("不再生成添加笔记按钮，并清理旧版遗留的添加笔记节点", () => {
   const page = browser("cxyonly.fans", "/math/practice/360");
   const row = page.element("li", { "data-learning-question-id": "4042" });
   const card = page.element("article", { "data-learning-question-card": "" });
@@ -378,6 +408,9 @@ test("添加笔记按钮紧邻定位卡片且两个开关独立", () => {
   const metadata = page.element("div");
   metadata.appendChild(page.element("strong"));
   metadata.appendChild(page.element("span"));
+  const legacyNote = page.element("button", { "data-daguanyuan-practice-add-note": "4042" });
+  legacyNote.textContent = "添加笔记";
+  metadata.appendChild(legacyNote);
   header.appendChild(metadata);
   card.appendChild(header);
   row.appendChild(card);
@@ -387,19 +420,14 @@ test("添加笔记按钮紧邻定位卡片且两个开关独立", () => {
   vm.runInContext(bridge.practiceScript(true, true), page.context);
   page.runSync();
   const locate = row.querySelector("[data-daguanyuan-practice-locate-card]");
-  const note = row.querySelector("[data-daguanyuan-practice-add-note]");
-  assert.equal(metadata.children[2] === locate && metadata.children[3] === note, true);
-  assert.equal(note.textContent, "添加笔记");
-  assert.equal(note.style.cssText, locate.style.cssText);
-  note.handlers.click.call(note, { preventDefault() {}, stopPropagation() {} });
-  assert.equal(page.body.children.at(-1).src, "daguanyuanbridge://add-note?id=4042");
-  vm.runInContext(bridge.practiceScript(true, true), page.context);
-  page.runSync();
-  assert.equal(metadata.children.filter((item) => item.getAttribute("data-daguanyuan-practice-add-note")).length, 1);
+  assert.ok(locate);
+  assert.equal(row.querySelector("[data-daguanyuan-practice-add-note]"), null);
+  assert.equal(legacyNote.parentNode, null);
+  assert.equal(page.context.window.__DAGUANYUAN_QUESTION_TOOLS__.finishNotePaste, undefined);
   vm.runInContext(bridge.practiceScript(false, true), page.context);
   page.runSync();
   assert.equal(row.querySelector("[data-daguanyuan-practice-locate-card]"), null);
-  assert.equal(metadata.children[2] === note, true);
+  assert.equal(row.querySelector("[data-daguanyuan-practice-add-note]"), null);
   vm.runInContext(bridge.practiceScript(true, false), page.context);
   page.runSync();
   assert.equal(row.querySelector("[data-daguanyuan-practice-add-note]"), null);

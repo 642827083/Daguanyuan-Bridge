@@ -12,9 +12,11 @@ function runtime(options = {}) {
   const timers = [], calls = [], cards = new Map(), books = new Map();
   const book = (id, title = id) => { const result = { topicId: id, title, notes: [] }; books.set(id, result); return result; };
   book('book-a', '当前学习集'); book('book-b', '目标学习集'); book('book-c', '另一个学习集');
-  function card(bookId, id, question = 843, provider = '408', parent = null) {
+  function card(bookId, id, question = 843, provider = '408', parent = null, url = '') {
+    const sourceLine = url && provider === 'math'
+      ? `\n[查看原题](${context.__DAGUANYUAN_SOURCE_LINK_GLOBAL__.link('math', question, url)})` : '';
     const note = { noteId: id, notebookId: bookId, noteTitle: '2026年 第44题', parentNote: parent, childNotes: [],
-      comments: [{ text: `<!-- DAGUANYUAN_${provider === '408' ? '408_' : ''}QUESTION_ID:${question} -->` }] };
+      comments: [{ text: `<!-- DAGUANYUAN_${provider === '408' ? '408_' : ''}QUESTION_ID:${question} -->${sourceLine}` }] };
     cards.set(id, note); (parent ? parent.childNotes : books.get(bookId).notes).push(note); return note;
   }
   const study = { notebookController: { get notebookId() { return current; }, changeFocusToNote(note) { calls.push(['focus', note.noteId, clock]); } },
@@ -47,6 +49,8 @@ function runtime(options = {}) {
   }, cancel() { if (choiceReject) { choiceReject(Error('已取消定位')); choiceReject = null; } } },
   };
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(new URL('../src/DaguanyuanMathSite.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(new URL('../src/DaguanyuanSourceLink.js', import.meta.url), 'utf8'), context);
   if (fs.existsSync(locatorURL)) vm.runInContext(fs.readFileSync(locatorURL, 'utf8'), context);
   vm.runInContext(importerSource, context);
   async function flush() { for (let i = 0; i < 15; i++) await Promise.resolve(); }
@@ -60,7 +64,7 @@ function runtime(options = {}) {
     clock = target; await flush();
   }
   return { addon, context, calls, cards, books, card, advance, flush, stored, study,
-    locate(id = 843, provider = '408') { return Promise.resolve().then(() => context.__DAGUANYUAN_MATH_IMPORT_GLOBAL__.focusQuestion(addon, id, provider)); },
+    locate(id = 843, provider = '408', siteVersion) { return Promise.resolve().then(() => context.__DAGUANYUAN_MATH_IMPORT_GLOBAL__.focusQuestion(addon, id, provider, siteVersion)); },
     choose(index) { const candidates = calls.find(call => call[0] === 'choose')[1]; choiceResolve(candidates[index]); },
     switchTo(id) { current = id; }, get activeTimers() { return timers.filter(t => t.active).length; },
   };
@@ -166,4 +170,32 @@ test('定位方式默认保持聚焦，持久化选择并在每次操作开始�
   assert.equal(run.calls.filter(c => c[0] === 'focus').length, 1);
   assert.throws(() => locator.setMode('bad'), /无效/); assert.equal(locator.mode(), 'focus');
   assert.equal(runtime({ mode: 'bad' }).context.__DAGUANYUAN_CARD_LOCATOR_GLOBAL__.mode(), 'focus');
+});
+
+test('数学定位按 siteVersion 精确区分 v2 Q 题卡与旧版同号卡，省略时不限制版本', async () => {
+  // siteVersion=2：跳过当前学习集同号 v1 卡，跨学习集定位 URL 为 /questions/Q 的卡。
+  const v2 = runtime({ switchAfter: 0.3 });
+  v2.card('book-a', 'v1-local', 14, 'math', null, 'https://math.cxyonly.fans/questions/14');
+  v2.card('book-b', 'v2-remote', 14, 'math', null, 'https://math.cxyonly.fans/questions/Q14');
+  const remote = v2.locate(14, 'math', 2); await v2.advance(2);
+  assert.equal((await remote).noteId, 'v2-remote');
+  assert.equal(v2.calls.some(c => c[0] === 'choose'), false);
+
+  // siteVersion=1：跳过同号 v2 卡，只定位 v1 卡。
+  const v1 = runtime();
+  v1.card('book-a', 'v2-local', 14, 'math', null, 'https://math.cxyonly.fans/questions/Q14');
+  v1.card('book-a', 'v1-local', 14, 'math', null, 'https://math.cxyonly.fans/questions/14');
+  const legacy = v1.locate(14, 'math', 1); await v1.advance(1);
+  assert.equal((await legacy).noteId, 'v1-local');
+  assert.equal(v1.calls.some(c => c[0] === 'choose'), false);
+
+  // 省略 siteVersion：保持原有不区分版本行为，同学习集两张同号卡都进入候选。
+  const any = runtime();
+  any.card('book-a', 'v1-a', 14, 'math', null, 'https://math.cxyonly.fans/questions/14');
+  any.card('book-a', 'v2-a', 14, 'math', null, 'https://math.cxyonly.fans/questions/Q14');
+  const picking = any.locate(14, 'math'); await any.flush();
+  assert.equal(any.calls.some(c => c[0] === 'choose'), true);
+  assert.equal(any.calls.find(c => c[0] === 'choose')[1].length, 2);
+  any.choose(1); await any.advance(1);
+  assert.ok(['v1-a', 'v2-a'].includes((await picking).noteId));
 });

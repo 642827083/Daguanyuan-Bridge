@@ -2,19 +2,21 @@ import MNBridge from './lib/mnBridge.js';
 
 (function () {
   const state = { source: 'math', organization: 'knowledge', records: [], recordsBySource: {}, years408: [], paperYears: new Set(), categories: new Set(), questions: [], selected: new Set(), imported: new Set(),
-    years: new Set(), types: new Set(), scope: 'complete', examSubject: 'all', catalogReady: false, content: 'question', token: '', busy: true, ready: false,
+    years: new Set(), types: new Set(), scope: 'complete', listCategory: 'official', mathV2: true, examSubject: 'all', catalogReady: false, content: 'question', token: '', busy: true, ready: false,
     selection: [], result: null, stopping: false };
   const root = document.getElementById('root');
   root.innerHTML = '<div class="app-shell"><main class="workspace"><aside class="filters" aria-label="题目筛选">'
     + '<div class="filter-heading"><h2>筛选</h2><button id="reset" type="button">重置筛选</button></div>'
     + '<fieldset><legend>题库</legend><div class="catalog-tabs" role="group" aria-label="题库"><button type="button" data-source="math">数学</button><button type="button" data-source="408">408</button></div></fieldset>'
+    + '<fieldset id="list-category-field"><legend>题单分类</legend><div class="list-category-tabs" role="group" aria-label="题单分类">'
+    + '<button type="button" data-list-category="official">官方题单</button><button type="button" data-list-category="community">社区精选</button><button type="button" data-list-category="past-exam">历年真题</button><button type="button" data-list-category="mock">模拟套卷</button></div></fieldset>'
     + '<fieldset id="scope-field"><legend>题库范围</legend><div class="scope-tabs" role="group" aria-label="题库范围">'
     + '<button type="button" data-scope="complete">完整</button><button type="button" data-scope="core">严选</button><button type="button" data-scope="exam">真题</button></div></fieldset>'
     + '<fieldset id="exam-subject-field"><legend>备考科目</legend><div class="exam-subject-tabs" role="group" aria-label="备考科目">'
     + '<button type="button" data-exam-subject="all">全部</button><button type="button" data-exam-subject="math_1">数一</button><button type="button" data-exam-subject="math_2">数二</button><button type="button" data-exam-subject="math_3">数三</button></div></fieldset>'
     + '<div id="organization408" class="import-content-segments" role="group" aria-label="408 导入方式" hidden><button type="button" data-organization="knowledge">考点汇总</button><button type="button" data-organization="year">年份汇总</button></div>'
     + '<p id="organization-hint" class="organization-hint">按网站分类整理题目，选择分支会包含其下级分类。</p>'
-    + '<fieldset id="tree-field"><legend>分类与考点</legend><div id="tree" class="knowledge-tree"></div></fieldset>'
+    + '<fieldset id="tree-field"><legend id="tree-legend">分类与考点</legend><div id="tree" class="knowledge-tree"></div></fieldset>'
     + '<fieldset><legend>年份</legend><div id="years" class="chip-list"></div></fieldset>'
     + '<fieldset><legend>题型</legend><div id="types" class="chip-list"></div></fieldset></aside>'
     + '<section class="results" aria-label="匹配题目"><div class="result-toolbar"><div><h2>具体题目</h2><p id="count"></p></div>'
@@ -37,7 +39,7 @@ import MNBridge from './lib/mnBridge.js';
     });
   }
   function year(q) { const match = String(q.source || '').match(/(?:19|20)\d{2}/); return match ? match[0] : '其他来源'; }
-  function typeName(type) { return { choice: '选择题', fill: '填空题', blank: '填空题', subjective: '解答题', answer: '解答题', proof: '证明题', unknown: '其他题型' }[type] || type; }
+  function typeName(type) { return { choice: '选择题', single: '单选题', multiple: '多选题', fill: '填空题', blank: '填空题', short: '解答题', subjective: '解答题', answer: '解答题', proof: '证明题', unknown: '其他题型' }[type] || type; }
   function paperMode() { return state.source === '408' && state.organization === 'year'; }
   function hasSourceSelection() { return paperMode() ? state.paperYears.size > 0 : state.categories.size > 0; }
   function sync() {
@@ -48,7 +50,7 @@ import MNBridge from './lib/mnBridge.js';
     el('stop').hidden = !state.busy; el('stop').disabled = state.stopping;
     el('refresh').disabled = state.busy || !hasSourceSelection();
     ['reset', 'all', 'none'].forEach(function (id) { el(id).disabled = state.busy; });
-    root.querySelectorAll('[data-source], [data-organization], [data-scope], [data-exam-subject], [data-content], #tree input, #years input, #types input').forEach(function (node) { node.disabled = state.busy; });
+    root.querySelectorAll('[data-source], [data-organization], [data-scope], [data-list-category], [data-exam-subject], [data-content], #tree input, #years input, #types input').forEach(function (node) { node.disabled = state.busy; });
     el('tree').querySelectorAll('[data-category]').forEach(function (input) {
       const selected = state.categories.has(Number(input.dataset.category));
       input.checked = selected;
@@ -57,12 +59,17 @@ import MNBridge from './lib/mnBridge.js';
     });
     root.querySelectorAll('[data-source]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.source === state.source)); });
     root.querySelectorAll('[data-organization]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.organization === state.organization)); });
-    el('scope-field').hidden = state.source !== 'math';
+    el('list-category-field').hidden = state.source !== 'math' || !state.mathV2;
+    el('scope-field').hidden = state.source !== 'math' || state.mathV2;
     el('exam-subject-field').hidden = state.source !== 'math';
     el('organization408').hidden = state.source !== '408';
     el('tree-field').hidden = paperMode();
-    text('organization-hint', paperMode() ? '一次只能选择一个年份，按该年真题卷整理题目。' : '各级分类均可勾选，选择父分类会读取其全部子分类，重复题目自动去重。');
+    text('tree-legend', state.source === 'math' && state.mathV2 ? '题单与目录' : '分类与考点');
+    text('organization-hint', paperMode() ? '一次只能选择一个年份，按该年真题卷整理题目。'
+      : state.source === 'math' && state.mathV2 ? '与网站分类一致：按官方题单、社区精选、历年真题或模拟套卷选择，题单目录与网站一致。'
+      : '各级分类均可勾选，选择父分类会读取其全部子分类，重复题目自动去重。');
     root.querySelectorAll('[data-scope]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.scope === state.scope)); });
+    root.querySelectorAll('[data-list-category]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.listCategory === state.listCategory)); });
     root.querySelectorAll('[data-exam-subject]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.examSubject === state.examSubject)); });
     root.querySelectorAll('[data-content]').forEach(function (node) { node.setAttribute('aria-pressed', String(node.dataset.content === state.content)); });
     root.querySelectorAll('[data-question]').forEach(function (node) {
@@ -176,7 +183,9 @@ import MNBridge from './lib/mnBridge.js';
     state.token = ''; state.questions = []; state.selected.clear(); state.years.clear(); state.types.clear();
     el('result').hidden = true; error(''); text('status', '正在读取适用分类…'); renderFilters(); renderQuestions(false);
     try {
-      const data = await MNBridge.send('getImportWorkspaceCatalog', { scope: state.scope, examSubject: state.examSubject });
+      const data = await MNBridge.send('getImportWorkspaceCatalog', { listCategory: state.listCategory, scope: state.scope, examSubject: state.examSubject });
+      if (data.v2 !== undefined) state.mathV2 = Boolean(data.v2);
+      if (data.listCategory) state.listCategory = data.listCategory;
       state.records = data.records; state.recordsBySource.math = data.records; state.catalogReady = true;
       const allowed = new Set(data.records.map(function (r) { return r[0]; }));
       state.categories = new Set(Array.from(state.categories).filter(function (id) { return allowed.has(id); }));
@@ -194,7 +203,7 @@ import MNBridge from './lib/mnBridge.js';
     if (!hasSourceSelection()) { text('status', '等待选题'); return; }
     if (state.source === 'math' && !state.catalogReady) { error('请先重新读取适用分类'); return; }
     state.busy = true; text('status', '正在读取题目…'); sync();
-    try { await MNBridge.send('prepareImportWorkspace', { token: state.token, source: state.source, organization: state.organization,
+    try { await MNBridge.send('prepareImportWorkspace', { token: state.token, source: state.source, organization: state.organization, listCategory: state.listCategory,
       paperYears: Array.from(state.paperYears).map(Number), scope: state.scope, examSubject: state.examSubject, categoryIds: Array.from(state.categories) }); }
     catch (e) { state.ready = false; finish(); error(e.message); }
   }
@@ -212,6 +221,13 @@ import MNBridge from './lib/mnBridge.js';
       }
       else if (button.dataset.scope || button.dataset.examSubject) {
         if (button.dataset.scope) state.scope = button.dataset.scope; else state.examSubject = button.dataset.examSubject;
+        await refreshCatalog(); sync();
+      }
+      else if (button.dataset.listCategory) {
+        if (button.dataset.listCategory === state.listCategory) { sync(); return; }
+        await MNBridge.send('stopImportWorkspace', {});
+        state.listCategory = button.dataset.listCategory; state.categories.clear(); state.paperYears.clear(); state.years.clear(); state.types.clear(); state.imported.clear();
+        text('target', '导入到当前学习集'); renderTree();
         await refreshCatalog(); sync();
       }
       else if (button.dataset.content) { state.content = button.dataset.content; sync(); }
@@ -283,6 +299,7 @@ import MNBridge from './lib/mnBridge.js';
   async function initialize() {
     try { const data = await MNBridge.send('getImportWorkspace', {}); state.recordsBySource = { math: data.records, '408': data.records408 };
       state.source = data.source || 'math'; state.records = state.recordsBySource[state.source]; state.years408 = data.years408 || [];
+      if (data.mathV2 !== undefined) state.mathV2 = Boolean(data.mathV2);
       state.scope = data.scope; state.examSubject = data.examSubject || 'all';
       state.content = data.content;
       if (state.source === 'math') await refreshCatalog();

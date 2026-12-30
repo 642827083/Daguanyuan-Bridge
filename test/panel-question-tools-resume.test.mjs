@@ -28,7 +28,6 @@ function runtime(provider, options = {}) {
     JSB: { defineClass(name, instance) { methods = instance; return {}; } },
     NSUserDefaults: { standardUserDefaults() { return { objectForKey(key) {
       if (key.endsWith('website-locate-card-visible')) return options.locate !== false;
-      if (key.endsWith('add-note-visible')) return options.note !== false;
       if (key.endsWith('import-single-visible')) return options.single !== false;
       return true;
     }, setObjectForKey() {} }; } },
@@ -55,36 +54,40 @@ function runtime(provider, options = {}) {
     mutate(record) { observers.forEach(fn => fn([record])); flush(); } };
 }
 
-for (const provider of ['math', '408']) test(provider + ' 定位卡片后重新打开原面板，恢复三个按钮且可再次定位', async () => {
+for (const provider of ['math', '408']) test(provider + ' 定位卡片后重新打开原面板，恢复两个按钮且可再次定位', async () => {
   const run = runtime(provider), buttons = () => Array.from(run.document.querySelectorAll('[data-daguanyuan-question-target]'));
-  assert.equal(buttons().length, 3);
+  assert.equal(buttons().length, 2);
   run.send(); await tick(); assert.equal(run.panel.view.hidden, true);
   run.flush(); assert.equal(buttons().length, 0);
   const view = run.panel.webView;
   run.api.showPanel(run.panel); run.flush();
   assert.equal(run.panel.webView, view); assert.equal(run.opened.length, 0);
-  assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片', '添加笔记', '导入本题']);
+  assert.deepEqual(buttons().map(b => b.textContent), ['定位卡片', '导入本题']);
   buttons()[0].dispatchEvent(new run.Event('click', { bubbles: true, cancelable: true }));
   assert.match(run.commands.at(-1), /locate-card/);
   assert.deepEqual(run.errors, []);
 });
 
-test('网站重绘只移除了插件按钮时仍恢复三个入口，不依赖题干或分类变化', () => {
+test('网站重绘只移除了插件按钮时仍恢复两个入口，不依赖题干或分类变化', () => {
   const run = runtime('math'), removed = Array.from(run.document.querySelectorAll('[data-daguanyuan-question-target]'));
   const target = removed[0].parentElement;
   removed.forEach(button => button.remove());
   run.mutate({ type: 'childList', target, addedNodes: [], removedNodes: removed });
-  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 3);
+  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 2);
 });
 
-test('重新打开时沿用三个独立开关，不强制显示已关闭的按钮，反复恢复不重复插入', () => {
-  for (const [key, hidden] of [['locate', '定位卡片'], ['note', '添加笔记'], ['single', '导入本题']]) {
+test('重新打开时沿用两个独立开关，不强制显示已关闭的按钮，反复恢复不重复插入', () => {
+  for (const [key, hidden] of [['locate', '定位卡片'], ['single', '导入本题']]) {
     const run = runtime('math', { [key]: false });
     for (let i = 0; i < 5; i++) { run.api.showPanel(run.panel); run.flush(); }
     const buttons = Array.from(run.document.querySelectorAll('[data-daguanyuan-question-target]'));
-    assert.equal(buttons.length, 2);
+    assert.equal(buttons.length, 1);
     assert.ok(buttons.every(button => button.textContent !== hidden && !button.disabled));
     assert.deepEqual(run.errors, []);
     assert.equal(run.opened.length, 0);
   }
+  // 旧的笔记开关键即使传 false 也不会减少两个按钮，也不会多出笔记按钮。
+  const legacy = runtime('math', { note: false });
+  for (let i = 0; i < 3; i++) { legacy.api.showPanel(legacy.panel); legacy.flush(); }
+  assert.deepEqual(Array.from(legacy.document.querySelectorAll('[data-daguanyuan-question-target]'), b => b.textContent), ['定位卡片', '导入本题']);
 });

@@ -153,6 +153,37 @@ var __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__ = (function createRoutes(initialCatalo
       const pair = part.split('=');
       try { query[decodeURIComponent(pair[0])] = decodeURIComponent((pair[1] || '').replace(/\+/g, ' ')); } catch (ignored) {}
     });
+    // 大观园 2.0 的题单、题目与练习页不再使用旧分类编号，单独返回 v2 上下文。
+    if (address.version === 2) {
+      const raw = address.pathname.replace(/\/+$/, '') || '/';
+      const listMatch = raw.match(/^\/lists\/([^/]+)$/);
+      const questionMatch = raw.match(/^\/questions\/Q([1-9]\d*)$/);
+      const practiceMatch = raw.match(/^\/practice\/(drill|paper|review)$/);
+      let listId = listMatch ? listMatch[1] : (query.listId || '');
+      try { listId = decodeURIComponent(listId); } catch (ignored) {}
+      const examSubject = query.examSubject || query.exam_subject || 'all';
+      return {
+        siteVersion: 2,
+        categoryId: 0,
+        conceptId: 0,
+        scope: query.scope || 'complete',
+        examSubject: /^math_[123]$/.test(examSubject) ? examSubject : 'all',
+        listId: /^[a-zA-Z0-9_-]{1,100}$/.test(listId) ? listId : '',
+        listRevision: Number(query.revision || query.listRevision) || 0,
+        listIdFromPath: Boolean(listMatch),
+        pageKind: questionMatch ? 'question' : listMatch ? 'list' : practiceMatch ? 'practice' : '',
+        mode: practiceMatch ? practiceMatch[1] : '',
+        questionId: Number(questionMatch && questionMatch[1] || query.questionId) || 0,
+        questionCode: questionMatch ? 'Q' + questionMatch[1] : '',
+        directoryPath: [],
+        query: query.q || '',
+        mastery: query.mastery || '',
+        favorite: query.favorite === 'true',
+        hasNote: query.hasNote === 'true',
+        sort: query.sort || '',
+        filters: query.filters || '',
+      };
+    }
     const path = address.path;
     const simple = path.match(/^\/math\/practice\/(?:categories\/)?([1-9]\d*)\/?$/);
     const concept = path.match(/^\/math\/practice\/concepts\/([1-9]\d*)\/?$/);

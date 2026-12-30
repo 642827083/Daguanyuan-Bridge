@@ -60,6 +60,15 @@ var __DAGUANYUAN_MATH_NAVIGATION_GLOBAL__ = (function () {
   }
 
   function prepare(controller, route, current, check) {
+    if (route && Number(route.siteVersion) === 2) {
+      return Promise.resolve().then(function () {
+        if (check) check();
+        const questionId = Number(route.questionId);
+        if (!Number.isSafeInteger(questionId) || questionId <= 0) throw new Error('原题 ID 无效');
+        return Object.assign({}, route, { url: __DAGUANYUAN_MATH_SITE_GLOBAL__.questionURL('Q' + questionId),
+          questionId: questionId, questionNumber: 0, imported: true, siteVersion: 2 });
+      });
+    }
     if (route.imported) return prepareSource(controller, route, check, current);
     return Promise.resolve().then(function () {
       if (check) check();
@@ -154,6 +163,18 @@ var __DAGUANYUAN_MATH_NAVIGATION_GLOBAL__ = (function () {
 
   function bindingTarget(controller, current, check) {
     const routes = __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__;
+    if (current && Number(current.siteVersion) === 2) {
+      return Promise.resolve().then(function () {
+        if (check) check();
+        const path = Array.isArray(current.directoryPath) && current.directoryPath.length ? current.directoryPath : current.categoryPath || [];
+        if (!Array.isArray(path) || !path.length) throw new Error('请先在新版题单目录中选择一个具体分类，再点击“绑定分类”');
+        const id = __DAGUANYUAN_MATH_API_GLOBAL__.v2PathId(path);
+        const listId = String(current.selection && current.selection.listId || current.listId || '');
+        return { status: 'resolved', categoryId: id, routeCategoryId: id,
+          name: path[path.length - 1], path: path, matchedSegments: path.length,
+          url: /^[a-zA-Z0-9_-]{1,100}$/.test(listId) ? 'https://math.cxyonly.fans/lists/' + encodeURIComponent(listId) : '' };
+      });
+    }
     const categoryId = Number(current.categoryId || 0);
     if (!routes.size) return Promise.reject(new Error('尚未下载数学分类数据，请前往“设置 → 题型分类管理”下载分类数据'));
     const legacy = routes.importContextFromURL(current.url);
@@ -175,6 +196,24 @@ var __DAGUANYUAN_MATH_NAVIGATION_GLOBAL__ = (function () {
 
   function currentCategoryRange(controller, current, check) {
     const routes = __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__;
+    if (current && Number(current.siteVersion) === 2) {
+      return Promise.resolve().then(function () {
+        if (check) check();
+        const listId = String(current.selection && current.selection.listId || current.listId || '');
+        if (!/^[a-zA-Z0-9_-]{1,100}$/.test(listId)) throw new Error('请先在新版题单中选择具体分类');
+        const path = (Array.isArray(current.directoryPath) && current.directoryPath.length ? current.directoryPath : current.categoryPath || [])
+          .map(function (part) { return String(part || '').trim(); }).filter(Boolean);
+        if (!path.length) throw new Error('请先在新版题单目录中选择一个具体分类');
+        const categoryId = __DAGUANYUAN_MATH_API_GLOBAL__.v2PathId(path);
+        const target = { status: 'resolved', categoryId: categoryId, routeCategoryId: categoryId,
+          name: path[path.length - 1], path: path, matchedSegments: path.length };
+        return { target: target, context: {
+          siteVersion: 2, listId: listId, listRevision: Number(current.selection && current.selection.listRevision) || 0,
+          directoryPath: path, categoryId: categoryId, conceptId: 0,
+          scope: current.scope || 'complete', examSubject: current.examSubject || 'all',
+        } };
+      });
+    }
     const categoryId = Number(current.categoryId || 0), path = current.categoryPath || [];
     const legacy = routes.importContextFromURL(current.url);
     if (!categoryId && !path.length) return Promise.reject(new Error('请先进入一个具体的数学题型分类'));

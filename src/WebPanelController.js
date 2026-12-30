@@ -4,7 +4,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
   const FRAME_KEY = "cn.marginnote.daguanyuan-bridge.panel-frame";
   const PANEL_KEY = "cn.marginnote.daguanyuan-bridge.panel-visible";
   const WEBSITE_LOCATE_KEY = "cn.marginnote.daguanyuan-bridge.question-navigation.website-locate-card-visible";
-  const NOTE_ADD_KEY = "cn.marginnote.daguanyuan-bridge.question-tools.add-note-visible";
+
   const CATEGORY_IMPORT_KEY = "cn.marginnote.daguanyuan-bridge.question-navigation.import-category-visible";
   const SELECTION_IMPORT_KEY = "cn.marginnote.daguanyuan-bridge.question-tools.import-selection-visible";
   const SINGLE_IMPORT_KEY = "cn.marginnote.daguanyuan-bridge.question-tools.import-single-visible";
@@ -99,7 +99,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     }
     __DAGUANYUAN_CATEGORY_MANAGER_UI_GLOBAL__.layout(controller, contentFrame);
     controller.categorySettingsSection.frame = { x: 20, y: 0, width: sectionWidth, height: 406 };
-    controller.questionToolsSettingsSection.frame = { x: 20, y: 0, width: sectionWidth, height: 624 };
+    controller.questionToolsSettingsSection.frame = { x: 20, y: 0, width: sectionWidth, height: 554 };
     if (typeof __DAGUANYUAN_CARD_TOOLS_SETTINGS_GLOBAL__ !== 'undefined') __DAGUANYUAN_CARD_TOOLS_SETTINGS_GLOBAL__.layout(controller, sectionWidth);
     if (typeof __DAGUANYUAN_PLUGIN_INTEGRATION_SETTINGS_GLOBAL__ !== 'undefined') __DAGUANYUAN_PLUGIN_INTEGRATION_SETTINGS_GLOBAL__.layout(controller, sectionWidth);
     if (typeof __DAGUANYUAN_ABOUT_SETTINGS_GLOBAL__ !== 'undefined') __DAGUANYUAN_ABOUT_SETTINGS_GLOBAL__.layout(controller, sectionWidth);
@@ -129,10 +129,10 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     controller.websiteLocateTitle.frame = { x: 20, y: 61, width: Math.max(0, sectionWidth - 110), height: 24 };
     controller.websiteLocateDescription.frame = { x: 20, y: 87, width: Math.max(0, sectionWidth - 110), height: 18 };
     controller.websiteLocateSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 69, width: 51, height: 31 };
-    controller.categoryImportDivider.frame = { x: 20, y: 258, width: Math.max(0, sectionWidth - 40), height: 1 };
-    controller.categoryImportTitle.frame = { x: 20, y: 271, width: Math.max(0, sectionWidth - 110), height: 24 };
-    controller.categoryImportDescription.frame = { x: 20, y: 297, width: Math.max(0, sectionWidth - 110), height: 18 };
-    controller.categoryImportSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 279, width: 51, height: 31 };
+    controller.categoryImportDivider.frame = { x: 20, y: 188, width: Math.max(0, sectionWidth - 40), height: 1 };
+    controller.categoryImportTitle.frame = { x: 20, y: 201, width: Math.max(0, sectionWidth - 110), height: 24 };
+    controller.categoryImportDescription.frame = { x: 20, y: 227, width: Math.max(0, sectionWidth - 110), height: 18 };
+    controller.categoryImportSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 209, width: 51, height: 31 };
     controller.questionToolsTitle.frame = { x: 20, y: 12, width: Math.max(0, sectionWidth - 40), height: 28 };
     controller.questionToolsDivider.frame = { x: 20, y: 48, width: Math.max(0, sectionWidth - 40), height: 1 };
     controller.cardLocationModeTitle.frame = { x: 20, y: 131, width: Math.max(0, sectionWidth - 224), height: 24 };
@@ -140,24 +140,20 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     controller.cardLocationModeValue.frame = { x: Math.max(20, sectionWidth - 192), y: 141.5, width: 132, height: 24 };
     controller.cardLocationModeChevron.frame = { x: Math.max(20, sectionWidth - 52), y: 135.5, width: 30, height: 36 };
     controller.cardLocationModeButton.frame = { x: 0, y: 119, width: sectionWidth, height: 69 };
-    controller.noteAddDivider.frame = { x: 20, y: 188, width: Math.max(0, sectionWidth - 40), height: 1 };
-    controller.noteAddTitle.frame = { x: 20, y: 201, width: Math.max(0, sectionWidth - 110), height: 24 };
-    controller.noteAddDescription.frame = { x: 20, y: 227, width: Math.max(0, sectionWidth - 110), height: 18 };
-    controller.noteAddSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 209, width: 51, height: 31 };
-    controller.selectionImportDivider.frame = { x: 20, y: 328, width: Math.max(0, sectionWidth - 40), height: 1 };
-    controller.selectionImportTitle.frame = { x: 20, y: 341, width: Math.max(0, sectionWidth - 110), height: 24 };
-    controller.selectionImportDescription.frame = { x: 20, y: 367, width: Math.max(0, sectionWidth - 110), height: 18 };
-    controller.selectionImportSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 349, width: 51, height: 31 };
-    controller.singleImportDivider.frame = { x: 20, y: 398, width: Math.max(0, sectionWidth - 40), height: 1 };
-    controller.singleImportTitle.frame = { x: 20, y: 411, width: Math.max(0, sectionWidth - 110), height: 24 };
-    controller.singleImportDescription.frame = { x: 20, y: 437, width: Math.max(0, sectionWidth - 110), height: 18 };
-    controller.singleImportSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 419, width: 51, height: 31 };
-    controller.singleImportPositionDivider.frame = { x: 20, y: 468, width: Math.max(0, sectionWidth - 40), height: 1 };
-    controller.singleImportPositionTitle.frame = { x: 20, y: 481, width: Math.max(0, sectionWidth - 252), height: 24 };
-    controller.singleImportPositionDescription.frame = { x: 20, y: 507, width: Math.max(0, sectionWidth - 252), height: 18 };
-    controller.singleImportPositionValue.frame = { x: Math.max(20, sectionWidth - 224), y: 491.5, width: 164, height: 24 };
-    controller.singleImportPositionChevron.frame = { x: Math.max(20, sectionWidth - 52), y: 485.5, width: 30, height: 36 };
-    controller.singleImportPositionButton.frame = { x: 0, y: 469, width: sectionWidth, height: 76 };
+    controller.selectionImportDivider.frame = { x: 20, y: 258, width: Math.max(0, sectionWidth - 40), height: 1 };
+    controller.selectionImportTitle.frame = { x: 20, y: 271, width: Math.max(0, sectionWidth - 110), height: 24 };
+    controller.selectionImportDescription.frame = { x: 20, y: 297, width: Math.max(0, sectionWidth - 110), height: 18 };
+    controller.selectionImportSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 279, width: 51, height: 31 };
+    controller.singleImportDivider.frame = { x: 20, y: 328, width: Math.max(0, sectionWidth - 40), height: 1 };
+    controller.singleImportTitle.frame = { x: 20, y: 341, width: Math.max(0, sectionWidth - 110), height: 24 };
+    controller.singleImportDescription.frame = { x: 20, y: 367, width: Math.max(0, sectionWidth - 110), height: 18 };
+    controller.singleImportSwitch.frame = { x: Math.max(20, sectionWidth - 68), y: 349, width: 51, height: 31 };
+    controller.singleImportPositionDivider.frame = { x: 20, y: 398, width: Math.max(0, sectionWidth - 40), height: 1 };
+    controller.singleImportPositionTitle.frame = { x: 20, y: 411, width: Math.max(0, sectionWidth - 252), height: 24 };
+    controller.singleImportPositionDescription.frame = { x: 20, y: 437, width: Math.max(0, sectionWidth - 252), height: 18 };
+    controller.singleImportPositionValue.frame = { x: Math.max(20, sectionWidth - 224), y: 421.5, width: 164, height: 24 };
+    controller.singleImportPositionChevron.frame = { x: Math.max(20, sectionWidth - 52), y: 415.5, width: 30, height: 36 };
+    controller.singleImportPositionButton.frame = { x: 0, y: 399, width: sectionWidth, height: 76 };
     if (typeof __DAGUANYUAN_CARD_REPAIR_UI_GLOBAL__ !== 'undefined') __DAGUANYUAN_CARD_REPAIR_UI_GLOBAL__.layout(controller);
     controller.resizeHandle.frame = { x: Math.max(0, bounds.width - 30), y: Math.max(0, bounds.height - 30), width: 30, height: 30 };
     controller.resizeGlyph.frame = { x: 0, y: 0, width: 30, height: 30 };
@@ -186,7 +182,6 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
 
   function setActivePage(controller, page) {
     if (!controller || !controller.webView || !controller.settingsPage || !controller.categoryManagerPage) return;
-    if (page === 'import') page = controller.currentContentPage === '408' ? '408' : 'math';
     if (page !== 'settings' && typeof __DAGUANYUAN_SUPPORT_UI_GLOBAL__ !== 'undefined') __DAGUANYUAN_SUPPORT_UI_GLOBAL__.close(controller);
     if (page !== 'import' && controller.importWorkspaceTask) __DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__.close(controller);
     if (page !== controller.activePage && controller.importTask) {
@@ -210,7 +205,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
       refreshBindCategorySetting(controller);
       refreshQuestionLocatorSetting(controller);
       refreshWebsiteLocateSetting(controller);
-      refreshNoteAddSetting(controller);
+
       refreshSingleImportSetting(controller);
       refreshCategoryImportSetting(controller);
       if (typeof __DAGUANYUAN_CARD_TOOLS_SETTINGS_GLOBAL__ !== 'undefined') __DAGUANYUAN_CARD_TOOLS_SETTINGS_GLOBAL__.refresh(controller);
@@ -264,21 +259,6 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     if (controller && controller.cardLocationModeValue) {
       controller.cardLocationModeValue.text = __DAGUANYUAN_CARD_LOCATOR_GLOBAL__.mode() === "locate" ? "仅定位" : "定位并聚焦";
     }
-  }
-
-  function noteAddVisible() {
-    try {
-      const value = NSUserDefaults.standardUserDefaults().objectForKey(NOTE_ADD_KEY);
-      if (value === undefined || value === null) return true;
-      if (typeof value.booleanValue === "function") return Boolean(value.booleanValue());
-      return !(value === false || value === 0 || String(value).toLowerCase() === "false");
-    } catch (ignored) { return true; }
-  }
-
-  function refreshNoteAddSetting(controller) {
-    if (!controller || !controller.noteAddSwitch) return;
-    controller.noteAddSwitch.on = noteAddVisible();
-    controller.noteAddSwitch.enabled = true;
   }
 
   function categoryImportVisible() {
@@ -446,7 +426,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     controller.categoryManageButton.backgroundColor = UIColor.colorWithWhiteAlpha(1, 0);
     controller.categorySettingsSection.addSubview(controller.categoryManageButton);
 
-    controller.questionToolsSettingsSection = new UIView({ x: 20, y: 0, width: DEFAULT_WIDTH - 40, height: 624 });
+    controller.questionToolsSettingsSection = new UIView({ x: 20, y: 0, width: DEFAULT_WIDTH - 40, height: 554 });
     controller.questionToolsSettingsSection.backgroundColor = UIColor.whiteColor();
     controller.questionToolsSettingsSection.layer.cornerRadius = 12;
     controller.questionToolsSettingsSection.layer.borderWidth = 1;
@@ -514,20 +494,6 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     controller.questionToolsSettingsSection.addSubview(controller.cardLocationModeChevron);
     controller.cardLocationModeButton = button("", controller, "chooseCardLocationMode:");
     controller.questionToolsSettingsSection.addSubview(controller.cardLocationModeButton);
-    controller.noteAddDivider = new UIView({ x: 20, y: 188, width: DEFAULT_WIDTH - 80, height: 1 });
-    controller.noteAddDivider.backgroundColor = UIColor.colorWithRedGreenBlueAlpha(227 / 255, 231 / 255, 237 / 255, 1);
-    controller.questionToolsSettingsSection.addSubview(controller.noteAddDivider);
-
-    controller.noteAddTitle = label("显示添加笔记", UIFont.boldSystemFontOfSize(16), UIColor.colorWithRedGreenBlueAlpha(37 / 255, 40 / 255, 48 / 255, 1));
-    controller.questionToolsSettingsSection.addSubview(controller.noteAddTitle);
-
-    controller.noteAddDescription = label("在数学、408 题目页及数学错题复测页添加剪贴板图片", UIFont.systemFontOfSize(12), UIColor.colorWithRedGreenBlueAlpha(122 / 255, 129 / 255, 139 / 255, 1));
-    controller.questionToolsSettingsSection.addSubview(controller.noteAddDescription);
-
-    controller.noteAddSwitch = new UISwitch({ x: DEFAULT_WIDTH - 108, y: 69, width: 51, height: 31 });
-    controller.noteAddSwitch.addTargetActionForControlEvents(controller, "toggleNoteAddDisplay:", 1 << 12);
-    controller.questionToolsSettingsSection.addSubview(controller.noteAddSwitch);
-
     controller.selectionImportDivider = new UIView({ x: 20, y: 398, width: DEFAULT_WIDTH - 80, height: 1 });
     controller.selectionImportDivider.backgroundColor = UIColor.colorWithRedGreenBlueAlpha(227 / 255, 231 / 255, 237 / 255, 1);
     controller.questionToolsSettingsSection.addSubview(controller.selectionImportDivider);
@@ -593,7 +559,6 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     refreshCategoryImportSetting(controller);
     refreshQuestionLocatorSetting(controller);
     refreshWebsiteLocateSetting(controller);
-    refreshNoteAddSetting(controller);
     refreshSingleImportSetting(controller);
     layout(controller);
   }
@@ -613,6 +578,13 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
 
   function openDaguanyuanCategory(controller, urlString) {
     if (!controller) throw new Error("大观园面板当前不可用");
+    if (__DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(urlString) === 2) {
+      showPanel(controller);
+      controller.pendingQuestionLocator = undefined;
+      loadURL(controller, urlString, "daguanyuan");
+      showMessage(controller, "正在打开数学题单");
+      return;
+    }
     navigateDaguanyuanCategory(controller, { url: urlString, categoryOnly: true });
   }
 
@@ -889,6 +861,18 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
       showMessage(controller, "正在打开导入的 408 题目");
       return;
     }
+    // 新版数学站的原题有独立 Q 编号页面，直接打开即可，不再走旧分类目录定位。
+    if (__DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(route.url) === 2) {
+      const questionId = Number(route.questionId);
+      if (!Number.isSafeInteger(questionId) || questionId <= 0) throw new Error("原题 ID 无效");
+      showPanel(controller);
+      controller.pendingQuestionLocator = undefined;
+      controller.questionLocatorRequestToken = Number(controller.questionLocatorRequestToken || 0) + 1;
+      const url = __DAGUANYUAN_MATH_SITE_GLOBAL__.questionURL('Q' + questionId);
+      loadURL(controller, url + (route.askAi ? "?assistant=1" : ""), "daguanyuan");
+      showMessage(controller, "正在打开导入的数学题目");
+      return;
+    }
     if (route.askAi) {
       controller.pendingQuestionLocator = undefined;
       controller.questionLocatorRequestToken = Number(controller.questionLocatorRequestToken || 0) + 1;
@@ -1085,7 +1069,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
   function injectRetestButtons(controller) {
     if (!controller || !controller.webView) return;
     try {
-      controller.webView.evaluateJavaScript(__DAGUANYUAN_RETEST_BRIDGE_GLOBAL__.script(websiteLocateCardsVisible(), noteAddVisible()), function (result, error) {
+      controller.webView.evaluateJavaScript(__DAGUANYUAN_RETEST_BRIDGE_GLOBAL__.script(websiteLocateCardsVisible()), function (result, error) {
         if (error) console.log(`[Daguanyuan Bridge] 注入错题定位按钮失败：${error.localizedDescription || error}`);
       });
     } catch (error) {
@@ -1097,7 +1081,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     if (!controller || !controller.webView) return;
     injectRetestButtons(controller);
     try {
-      controller.webView.evaluateJavaScript(__DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__.practiceScript(websiteLocateCardsVisible(), noteAddVisible()), function (result, error) {
+      controller.webView.evaluateJavaScript(__DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__.practiceScript(websiteLocateCardsVisible()), function (result, error) {
         if (error) console.log(`[Daguanyuan Bridge] 注入题目定位按钮失败：${error.localizedDescription || error}`);
       });
     } catch (error) {
@@ -1159,7 +1143,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     } catch (error) { console.log(`[Daguanyuan Bridge] 恢复题目工具按钮失败：${error && error.message || error}`); }
   }
 
-  function handleCardLocate(controller, questionId, provider) {
+  function handleCardLocate(controller, questionId, provider, siteVersion) {
     if (controller.categoryImportBusy || controller.singleImportBusy || controller.questionToolBusy) {
       showMessage(controller, "题目正在读取、导入或定位，请稍后重试");
       if (!controller.cardLocationActive) finishQuestionTool(controller, "finishLocate");
@@ -1168,7 +1152,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     controller.questionToolBusy = true;
     controller.cardLocationActive = true;
     return Promise.resolve().then(function () {
-      return __DAGUANYUAN_MATH_IMPORT_GLOBAL__.focusQuestion(controller.addon, questionId, provider);
+      return __DAGUANYUAN_MATH_IMPORT_GLOBAL__.focusQuestion(controller.addon, questionId, provider, siteVersion);
     }).then(function () {
       controller.questionToolBusy = false;
       controller.cardLocationActive = false;
@@ -1183,27 +1167,20 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
     });
   }
 
-  function handle408QuestionTool(controller, address, addingNote) {
-    const finishMethod = addingNote ? "finishNotePaste" : "finishLocate";
+  function handle408QuestionTool(controller, address) {
+    const finishMethod = "finishLocate";
     let ownsLookup = false;
     try {
       if (controller.currentContentPage !== "408") throw new Error("请先进入 408 题目页");
-      if (addingNote && !noteAddVisible()) throw new Error("添加笔记暂不可用");
-      if (!addingNote && !websiteLocateCardsVisible()) throw new Error("请先开启对应的题目工具开关");
+      if (!websiteLocateCardsVisible()) throw new Error("请先开启对应的题目工具开关");
       if (controller.categoryImportBusy || controller.singleImportBusy || controller.questionToolBusy) throw new Error("题目正在读取或导入，请稍后重试");
-      if (addingNote && controller.notePasteOperation) throw new Error("上一张图片仍在添加中，请稍候");
       const target = __DAGUANYUAN_SINGLE_IMPORT_GLOBAL__.targetFromAddress(address);
       if (target.provider !== "408") throw new Error("408 题目参数无效");
       controller.questionToolBusy = true;
       ownsLookup = true;
       __DAGUANYUAN_408_IMPORT_GLOBAL__.resolveQuestion(controller, target).then(function (question) {
         controller.questionToolBusy = false;
-        if (!addingNote) {
-          return handleCardLocate(controller, question.id, "408");
-        }
-        return __DAGUANYUAN_408_NOTE_PASTE_GLOBAL__.start(controller, question).then(function (token) {
-          if (controller.notePasteOperation && controller.notePasteOperation.token === token) showMessage(controller, "正在添加图片，等待 408 网站保存");
-        });
+        return handleCardLocate(controller, question.id, "408", 1);
       }).catch(function (error) {
         controller.questionToolBusy = false;
         finishQuestionTool(controller, finishMethod);
@@ -1211,7 +1188,7 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
       });
     } catch (error) {
       if (ownsLookup) controller.questionToolBusy = false;
-      if (addingNote || !controller.cardLocationActive) finishQuestionTool(controller, finishMethod);
+      if (!controller.cardLocationActive) finishQuestionTool(controller, finishMethod);
       showMessage(controller, String(error && error.message || error));
     }
   }
@@ -1300,7 +1277,8 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
           if (navigation.bindingContextKey(current) !== navigation.bindingContextKey(latest)) {
             throw new Error('当前题单或分类已变化，请重新点击“绑定分类”');
           }
-          __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__.saveBinding(source, target.categoryId);
+          __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__.saveBinding(source, target.categoryId,
+            current.siteVersion === 2 ? target : undefined);
           showMessage(controller, `已绑定：${source.parentTitle} → ${target.name}`);
         });
       });
@@ -1379,6 +1357,13 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
 
     openImport: function () {
       setActivePage(self, 'import');
+      if (self.importReportView) self.importReportView.hidden = true;
+      if (!self.importWorkspaceLoaded) {
+        self.importWorkspaceLoaded = true;
+        self.importWebView.loadHTMLStringBaseURL(__DAGUANYUAN_IMPORT_WORKSPACE_HTML__, null);
+      } else {
+        self.importWebView.evaluateJavaScript('window.__DAGUANYUAN_IMPORT_WORKSPACE__&&window.__DAGUANYUAN_IMPORT_WORKSPACE__.resume()', function () {});
+      }
     },
 
     openSettings: function (sender) {
@@ -1546,13 +1531,6 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
       injectWebsiteLocateButtons(self);
     },
 
-    toggleNoteAddDisplay: function (sender) {
-      const requested = sender && typeof sender.on !== "undefined" ? Boolean(sender.on) : !noteAddVisible();
-      NSUserDefaults.standardUserDefaults().setObjectForKey(requested, NOTE_ADD_KEY);
-      refreshNoteAddSetting(self);
-      injectWebsiteLocateButtons(self);
-    },
-
     closePanel: function (sender) {
       performClosePanel(self);
     },
@@ -1633,34 +1611,16 @@ var __DAGUANYUAN_WEB_PANEL_GLOBAL__ = (function () {
         return false;
       }
       if (webView === self.webView && /^daguanyuanbridge:\/\/locate-card\?/i.test(address)) {
-        if (/[?&]payload=/.test(address)) { handle408QuestionTool(self, address, false); return false; }
+        if (/[?&]payload=/.test(address)) { handle408QuestionTool(self, address); return false; }
         try {
           const match = address.match(/[?&]id=(\d+)/);
           if (!match) throw new Error("题目 ID 无效");
-          handleCardLocate(self, Number(match[1]));
+          const versionMatch = address.match(/[?&]version=([12])(?:&|$)/);
+          handleCardLocate(self, Number(match[1]), undefined, versionMatch ? Number(versionMatch[1]) : 1);
         } catch (error) {
           showMessage(self, String(error && error.message || error));
           finishQuestionTool(self, "finishLocate");
         }
-        return false;
-      }
-      if (webView === self.webView && /^daguanyuanbridge:\/\/add-note-result\?/i.test(address)) {
-        const token = (address.match(/[?&]token=([0-9-]+)/) || ["", ""])[1];
-        const status = (address.match(/[?&]status=([a-z]+)/i) || ["", ""])[1];
-        const message = __DAGUANYUAN_NOTE_PASTE_GLOBAL__.result(self, token, status);
-        if (message) { finishQuestionTool(self, "finishNotePaste"); showMessage(self, message); }
-        return false;
-      }
-      if (webView === self.webView && /^daguanyuanbridge:\/\/add-note\?/i.test(address)) {
-        if (/[?&]payload=/.test(address)) { handle408QuestionTool(self, address, true); return false; }
-        const match = address.match(/[?&]id=(\d+)/);
-        if (!noteAddVisible() || !match) { finishQuestionTool(self, "finishNotePaste"); showMessage(self, "添加笔记暂不可用"); return false; }
-        __DAGUANYUAN_NOTE_PASTE_GLOBAL__.start(self, Number(match[1])).then(function (token) {
-          if (self.notePasteOperation && self.notePasteOperation.token === token) showMessage(self, "正在添加图片，等待网站保存");
-        }).catch(function (error) {
-          finishQuestionTool(self, "finishNotePaste");
-          showMessage(self, String(error && error.message || error));
-        });
         return false;
       }
       if (webView === self.webView && /^daguanyuanbridge:\/\/bind-category(?:[/?#]|$)/i.test(address)) {

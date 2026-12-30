@@ -37,7 +37,7 @@ function runtime() {
     mutate(record) { observers.filter(o => !o.off).forEach(o => o.fn([record])); flush(); } };
 }
 
-test('网页无关区域和插件自身界面变化不再扫描题目，相关内容变化仍显示三个按钮', () => {
+test('网页无关区域和插件自身界面变化不再扫描题目，相关内容变化仍显示两个按钮', () => {
   const run = runtime();
   const clock = run.document.getElementById('clock');
   for (let i = 0; i < 100; i++) run.mutate({ type: 'childList', target: clock, addedNodes: [run.document.createTextNode('时间' + i)], removedNodes: [] });
@@ -48,7 +48,7 @@ test('网页无关区域和插件自身界面变化不再扫描题目，相关�
   run.row.querySelector('[data-question-source]').textContent = '新来源';
   run.mutate({ type: 'childList', target: run.row.querySelector('header'), addedNodes: [], removedNodes: [] });
   assert.ok(run.reads() > 0);
-  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 3);
+  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 2);
 });
 
 test('分类入口日常刷新不克隆题干，选题快照仍有摘要；翻题、搜索弹窗与开关仍刷新', () => {

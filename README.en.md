@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Noncommercial License" src="https://img.shields.io/badge/license-Noncommercial-285dc5?style=flat-square"></a>
-  <a href="https://github.com/642827083/Daguanyuan-Bridge/releases/latest"><img alt="Release 1.2.6" src="https://img.shields.io/badge/release-v1.2.6-285dc5?style=flat-square"></a>
+  <a href="https://github.com/642827083/Daguanyuan-Bridge/releases/latest"><img alt="Release 1.2.7" src="https://img.shields.io/badge/release-v1.2.7-285dc5?style=flat-square"></a>
   <img alt="MarginNote 4.4.5 or later" src="https://img.shields.io/badge/MarginNote-4.4.5%2B-142344?style=flat-square">
   <img alt="Supported platforms: macOS and iPadOS" src="https://img.shields.io/badge/platform-macOS%20%7C%20iPadOS-1d2a4a?style=flat-square">
 </p>
@@ -20,11 +20,11 @@
 | Feature | What it does |
 | --- | --- |
 | **Question browser** | Switch between Math, 408, Import, and Settings in a floating panel that you can drag and resize. The panel remembers its position. |
-| **Single-question import** | Add the question as a child or sibling of the selected card. The import includes the question text, choices, images, and formulas. Math search previews also let you import the question, locate its card, or add a note. |
-| **Batch import** | Import an entire category or select individual questions. Choose whether to include answers. The dedicated Import tab lets you filter by question bank scope, exam subject, category, year, and question type. |
+| **Single-question import** | Add the question as a child or sibling of the selected card. The import includes the question text, choices, images, and formulas. Math search previews also let you import the question or locate its card. |
+| **Batch import** | Import an entire category or select individual questions. Choose whether to include answers. The Import tab lets you filter by the site's list categories (official lists such as 臻选大观 and 完整大观, community picks, past exams, mock papers), exam subject, list directory, year, and question type. |
 | **Mind-map organization** | Link website categories to mind-map cards. New categories follow the website's order. Reimporting preserves existing cards and personal notes. Importing with answers can add missing answer cards. |
 | **Two-way navigation** | Find a question's card in the current study set first, then search other study sets if needed. From the mind map, locate the matching question or open its original page. |
-| **Mastery and image notes** | Sync mastery ratings to the source website. If a math question has an active retest plan, the rating counts as a retest submission. Save clipboard images as notes on supported question pages or math retest pages. |
+| **Mastery status** | Sync mastery ratings to supported websites (408 and the legacy math site; math 2.0 is not supported yet, mark mastery on the site directly). |
 | **Card maintenance** | Repair the formatting of imported cards in bulk or collapse and expand the original-question links in the current study set. |
 
 ## 🚀 Installation
@@ -47,7 +47,7 @@
 ## 🔒 Data and privacy
 
 - The extension uses the active website session to access question banks. Settings and category links are stored on your device.
-- Updating a mastery rating changes the learning status on the corresponding website account. Adding an image note uploads the clipboard image to the corresponding question's notes.
+- Updating a mastery rating changes the learning status on supported website accounts.
 - Diagnostic logs stay on your device. To share a log when reporting a problem, copy or export it from **Settings → About → Diagnostic Logs**.
 
 ## ⚠️ Limitations

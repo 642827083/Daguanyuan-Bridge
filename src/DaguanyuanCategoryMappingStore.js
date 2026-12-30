@@ -57,7 +57,7 @@ var __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__ = (function () {
     const parentNoteId = String(input.parentNoteId || "").trim();
     const targetCategoryId = Number(input.targetCategoryId);
     if (!notebookId || !parentNoteId || !Number.isSafeInteger(targetCategoryId) || targetCategoryId <= 0) return undefined;
-    return {
+    const result = {
       notebookId,
       parentNoteId,
       parentTitle: String(input.parentTitle || "").trim(),
@@ -65,6 +65,15 @@ var __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__ = (function () {
       targetCategoryId,
       updatedAt: String(input.updatedAt || ""),
     };
+    if (isValidMathTargetURL(input.targetURL)) result.targetURL = String(input.targetURL);
+    return result;
+  }
+
+  function isValidMathTargetURL(value) {
+    const text = String(value || "");
+    if (!text || text.length > 2048) return false;
+    if (typeof __DAGUANYUAN_MATH_SITE_GLOBAL__ !== 'undefined') return Boolean(__DAGUANYUAN_MATH_SITE_GLOBAL__.page(text));
+    return /^https:\/\/(?:www\.|math\.)?cxyonly\.fans\//.test(text);
   }
 
   function normalize408Binding(value) {
@@ -141,15 +150,15 @@ var __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__ = (function () {
     return normalizeBinding(readState().categoryBindings[key]);
   }
 
-  function saveBinding(source, targetCategoryId) {
+  function saveBinding(source, targetCategoryId, resolvedTarget) {
     const input = plainObject(source);
     const key = sourceKey(input);
-    const target = __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.resultForCategoryId(targetCategoryId);
+    const target = resolvedTarget || __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.resultForCategoryId(targetCategoryId);
     if (!key) throw new Error("无法识别当前学习集或题型父节点");
     if (target.status === "unavailable") throw new Error(target.message);
     if (target.status !== "resolved") throw new Error("当前大观园分类不存在");
     const state = readState();
-    state.categoryBindings[key] = {
+    const saved = {
       notebookId: String(input.notebookId || "").trim(),
       parentNoteId: String(input.parentNoteId || "").trim(),
       parentTitle: String(input.parentTitle || "").trim(),
@@ -157,8 +166,11 @@ var __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__ = (function () {
       targetCategoryId: target.categoryId,
       updatedAt: new Date().toISOString(),
     };
+    const targetURL = target.targetURL || target.url;
+    if (isValidMathTargetURL(targetURL)) saved.targetURL = String(targetURL);
+    state.categoryBindings[key] = saved;
     writeState(state);
-    return state.categoryBindings[key];
+    return saved;
   }
 
   function binding408ForSource(source) {

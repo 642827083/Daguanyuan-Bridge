@@ -411,5 +411,427 @@ var __DAGUANYUAN_MATH_API_GLOBAL__ = (function () {
     });
   }
 
-  return { homeListSelection, questionPage, practiceQuestionPage, questionDetail, positiveInteger, questionScope, examSubject, categoryRecords, questionListDirectory, questionNavigationInfo, questionListPosition, summary };
+  // ===== 大观园 2.0 公开只读适配层：题目目录与官方题单均为匿名可读接口 =====
+  const V2_ORIGIN = 'https://math.cxyonly.fans';
+  const V2_CACHE_MS = 120000;
+  let v2CatalogCache = null;
+  let v2ListsCache = null;
+
+  function v2Request(path, check) {
+    if (!/^\/api\/v1\/study\/(?:catalog\?after=\d+|official-lists)$/.test(path)) {
+      return Promise.reject(new Error('新版数学接口地址无效'));
+    }
+    if (check) check();
+    return requestOnce(V2_ORIGIN + path);
+  }
+
+  function v2LoadCatalog(controller, check, force) {
+    if (!force && v2CatalogCache && Date.now() - v2CatalogCache.createdAt < V2_CACHE_MS) {
+      return Promise.resolve(v2CatalogCache);
+    }
+    const questions = [];
+    const merged = {};
+    let pageCount = 0;
+    function finish() {
+      const byCode = Object.create(null);
+      questions.forEach(function (question) { byCode[question.id] = question; });
+      function canonical(code) {
+        let current = String(code || ''), guard = 0;
+        while (!byCode[current] && merged[current] && guard < 10) { current = merged[current]; guard += 1; }
+        return byCode[current] ? current : '';
+      }
+      return { createdAt: Date.now(), count: questions.length, byCode: byCode, merged: merged, canonical: canonical };
+    }
+    function next(after) {
+      if (check) check();
+      pageCount += 1;
+      if (pageCount > 100) return Promise.reject(new Error('新版数学题目目录超过读取上限'));
+      return v2Request('/api/v1/study/catalog?after=' + after, check).then(function (payload) {
+        if (!payload || !Array.isArray(payload.items)) throw new Error('新版数学题目目录格式无效');
+        payload.items.forEach(function (item) {
+          if (!item || !item.question || typeof item.question !== 'object') return;
+          const question = item.question;
+          if (!/^Q[1-9]\d*$/.test(String(question.id || ''))) return;
+          if (item.status === 'merged' || item.mergedIntoId) {
+            if (item.mergedIntoId) merged[question.id] = String(item.mergedIntoId);
+            return;
+          }
+          if (item.status !== 'active') return;
+          if (typeof question.stem !== 'string' || !question.stem.trim()) return;
+          questions.push(question);
+        });
+        if (payload.more && payload.cursor !== undefined && payload.cursor !== null && String(payload.cursor) !== String(after)) {
+          return next(payload.cursor);
+        }
+        return finish();
+      });
+    }
+    return next(0).then(function (catalog) {
+      v2CatalogCache = catalog;
+      return catalog;
+    });
+  }
+
+  function v2LoadLists(controller, check, force) {
+    if (!force && v2ListsCache && Date.now() - v2ListsCache.createdAt < V2_CACHE_MS) {
+      return Promise.resolve(v2ListsCache);
+    }
+    return v2Request('/api/v1/study/official-lists', check).then(function (payload) {
+      if (!payload || !Array.isArray(payload.items)) throw new Error('新版数学题单目录格式无效');
+      const lists = payload.items.filter(function (item) {
+        return item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(item.id)
+          && Array.isArray(item.questionIds) && typeof item.name === 'string';
+      });
+      if (!lists.length) throw new Error('新版数学题单目录为空');
+      const byId = Object.create(null);
+      lists.forEach(function (list) { byId[list.id] = list; });
+      return { createdAt: Date.now(), revision: Number(payload.revision) || 0, items: lists, byId: byId };
+    }).then(function (lists) {
+      v2ListsCache = lists;
+      return lists;
+    });
+  }
+
+  function v2NormalizePath(path) {
+    return (Array.isArray(path) ? path : []).map(function (name) { return String(name == null ? '' : name).trim(); }).filter(Boolean);
+  }
+
+  function v2PathId(path) {
+    const parts = v2NormalizePath(path);
+    if (!parts.length) return 1;
+    const input = parts.join('\u001f');
+    let first = 2166136261 >>> 0, second = 0x9e3779b9 >>> 0;
+    for (let index = 0; index < input.length; index += 1) {
+      const code = input.charCodeAt(index);
+      first = Math.imul(first ^ code, 16777619) >>> 0;
+      second = Math.imul(second ^ code, 2246822519) >>> 0;
+    }
+    const value = first * 2097152 + (second & 0x1fffff);
+    return Number.isSafeInteger(value) && value > 0 ? value : 1;
+  }
+
+  function v2RecordsForPaths(pathList) {
+    const records = [], known = Object.create(null), used = Object.create(null);
+    (Array.isArray(pathList) ? pathList : []).forEach(function (rawPath) {
+      const path = v2NormalizePath(rawPath);
+      let parent = 0;
+      for (let depth = 1; depth <= path.length; depth += 1) {
+        const prefix = path.slice(0, depth), key = prefix.join('\u001f');
+        if (!known[key]) {
+          let id = v2PathId(prefix);
+          while (used[id] && used[id] !== key) id += 1;
+          known[key] = id; used[id] = key;
+          records.push([id, parent, prefix[depth - 1]]);
+        }
+        parent = known[key];
+      }
+    });
+    return records;
+  }
+
+  function v2PathsForQuestion(question, list) {
+    const entry = list && list.directoryByQuestionId && list.directoryByQuestionId[question.id];
+    if (entry) {
+      if (Array.isArray(entry.paths) && entry.paths.length) {
+        return entry.paths.map(v2NormalizePath).filter(function (path) { return path.length > 0; });
+      }
+      if (Array.isArray(entry.path) && entry.path.length) return [v2NormalizePath(entry.path)].filter(function (path) { return path.length > 0; });
+      const legacy = v2NormalizePath([entry.subject, entry.chapter, entry.leaf]);
+      if (legacy.length) return [legacy];
+    }
+    if (list && (list.kind === 'past-exam' || list.kind === 'mock')) {
+      const group = list.kind === 'past-exam' ? '历年真题' : '模拟套卷';
+      return [[group, list.name]];
+    }
+    if (question.topic && question.chapter) return [v2NormalizePath([question.topic, question.chapter])];
+    if (list && list.name) {
+      const group = list.kind === 'mock' ? '模拟套卷' : list.kind === 'past-exam' ? '历年真题' : '官方题单';
+      return [[group, list.name]];
+    }
+    return [['未分类']];
+  }
+
+  function v2PathStartsWith(path, prefix) {
+    if (!prefix.length) return true;
+    if (path.length < prefix.length) return false;
+    for (let index = 0; index < prefix.length; index += 1) if (path[index] !== prefix[index]) return false;
+    return true;
+  }
+
+  function v2PickPath(paths, selectedPath) {
+    if (!selectedPath.length) return paths[0] || [];
+    for (let index = 0; index < paths.length; index += 1) {
+      if (v2PathStartsWith(paths[index], selectedPath)) return paths[index];
+    }
+    return null;
+  }
+
+  function v2AnswerText(question) {
+    if (question.answerStatus === 'pending') return '';
+    if (question.options && question.correctOptionIds && question.correctOptionIds.length) {
+      return question.options.map(function (option, index) {
+        return question.correctOptionIds.indexOf(option && option.id) >= 0 ? String.fromCharCode(65 + index) : '';
+      }).filter(Boolean).join('、');
+    }
+    return text(question.referenceAnswer).trim();
+  }
+
+  function v2Summary(question, list, fullPath, selectedPath) {
+    const id = positiveInteger(String(question.id).slice(1), '题目 ID');
+    const path = v2NormalizePath(fullPath);
+    const selected = v2NormalizePath(selectedPath);
+    const prefixes = [];
+    for (let depth = 1; depth <= path.length; depth += 1) prefixes.push(v2PathId(path.slice(0, depth)));
+    const selectedId = selected.length && v2PathStartsWith(path, selected) ? v2PathId(selected) : 0;
+    if (selectedId && prefixes.indexOf(selectedId) < 0) prefixes.push(selectedId);
+    const categoryId = selectedId || v2PathId(path);
+    const options = (question.options || []).map(function (option) {
+      return typeof option === 'string' ? option : text(option && (option.label !== undefined ? option.label : option.text !== undefined ? option.text : option.content));
+    }).filter(function (option) { return option !== ''; });
+    return {
+      id: id,
+      questionCode: question.id,
+      siteVersion: 2,
+      categoryId: categoryId,
+      categoryIds: prefixes,
+      categoryPath: path.join(' / '),
+      categoryPathArray: path,
+      source: text(question.sourceLabel || question.shortTitle || '').trim() || '题目 ' + id,
+      stem: text(question.stem),
+      options: options,
+      questionType: text(question.type),
+      answerStatus: text(question.answerStatus),
+      shortTitle: text(question.shortTitle),
+      topic: text(question.topic),
+      chapter: text(question.chapter),
+      serialNumber: 0,
+    };
+  }
+
+  function v2ListQuestions(listId, directoryPath, controller, check) {
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(String(listId || ''))) return Promise.reject(new Error('新版数学题单标识无效'));
+    const selected = v2NormalizePath(directoryPath);
+    return Promise.all([v2LoadCatalog(controller, check), v2LoadLists(controller, check)]).then(function (values) {
+      const catalog = values[0], lists = values[1], list = lists.byId[String(listId)];
+      if (!list) return null;
+      const seen = Object.create(null), questions = [];
+      (list.questionIds || []).forEach(function (rawId) {
+        const code = catalog.canonical(rawId);
+        if (!code) return;
+        const question = catalog.byCode[code];
+        if (!question) return;
+        const paths = v2PathsForQuestion(question, list);
+        const path = v2PickPath(paths, selected);
+        if (!path) return;
+        const item = v2Summary(question, list, path, selected);
+        if (seen[item.id]) return;
+        seen[item.id] = true;
+        questions.push(item);
+      });
+      return { listId: list.id, name: list.name, kind: list.kind || '', revision: lists.revision,
+        directoryPath: selected, total: questions.length, questions: questions };
+    });
+  }
+
+  function v2QuestionDetail(questionId, content, readImage, check, controller, options) {
+    const id = positiveInteger(questionId, '题目 ID'), code = 'Q' + id;
+    const settings = options || {};
+    return Promise.all([v2LoadCatalog(controller, check), v2LoadLists(controller, check)]).then(function (values) {
+      const catalog = values[0], lists = values[1];
+      const canonical = catalog.canonical(code);
+      if (!canonical || !catalog.byCode[canonical]) throw new Error('新版数学题目目录中未找到该题');
+      const question = catalog.byCode[canonical];
+      const selected = v2NormalizePath(settings.directoryPath);
+      let list = settings.listId ? lists.byId[String(settings.listId)] : null;
+      if (!list && settings.listKind === 'past-exam') {
+        list = lists.items.find(function (item) {
+          return item.kind === 'past-exam' && (item.questionIds || []).indexOf(code) >= 0;
+        }) || null;
+      }
+      if (!list || (list.questionIds || []).indexOf(code) < 0 && (list.questionIds || []).indexOf(canonical) < 0) {
+        list = (lists.byId.complete && (lists.byId.complete.questionIds || []).indexOf(code) >= 0) ? lists.byId.complete
+          : (lists.byId.core && (lists.byId.core.questionIds || []).indexOf(code) >= 0) ? lists.byId.core
+          : lists.items.find(function (item) { return item.directoryByQuestionId && (item.questionIds || []).indexOf(code) >= 0; }) || null;
+      }
+      const paths = v2PathsForQuestion(question, list);
+      const path = v2PickPath(paths, selected) || paths[0] || [];
+      const result = v2Summary(question, list, path, selected);
+      if (content === 'questionAnswer') {
+        result.answer = v2AnswerText(question);
+        result.explanation = text(question.explanation).trim();
+        result.answerPending = question.answerStatus === 'pending';
+      }
+      return result;
+    });
+  }
+
+  const v2WorkspaceIndexes = new Map();
+  const V2_SUBJECT_LABEL = { all: '', math_1: '数一', math_2: '数二', math_3: '数三' };
+
+  // 导入页使用的分类树与题目索引：按新版官方题单目录构建，父节点包含全部后代。
+  function v2CategoryRecords(rawScope, rawSubject, controller, check) {
+    const scope = questionScope(rawScope), subject = examSubject(rawSubject), subjectLabel = V2_SUBJECT_LABEL[subject];
+    return Promise.all([v2LoadCatalog(controller, check), v2LoadLists(controller, check)]).then(function (values) {
+      const catalog = values[0], lists = values[1];
+      const selectedLists = [];
+      if (scope === 'exam') {
+        lists.items.filter(function (item) { return item.kind === 'past-exam'; }).forEach(function (list) { selectedLists.push(list); });
+      } else {
+        const wanted = scope === 'core' ? lists.byId.core : lists.byId.complete;
+        if (!wanted) throw new Error('新版数学基础题单不可用，请稍后重试');
+        selectedLists.push(wanted);
+      }
+      const records = [], byCategory = Object.create(null), seenQuestion = Object.create(null);
+      const pathById = Object.create(null), registeredPath = Object.create(null);
+      function registerPath(path) {
+        let parent = 0;
+        for (let depth = 1; depth <= path.length; depth += 1) {
+          const prefix = path.slice(0, depth), key = prefix.join('\u001f');
+          let id = v2PathId(prefix);
+          while (pathById[id] && pathById[id] !== key) id += 1;
+          pathById[id] = key;
+          if (!registeredPath[key]) {
+            registeredPath[key] = id;
+            records.push([id, parent, prefix[depth - 1]]);
+          }
+          parent = registeredPath[key];
+        }
+        return registeredPath[path.join('\u001f')] || 0;
+      }
+      selectedLists.forEach(function (list) {
+        (list.questionIds || []).forEach(function (rawCode) {
+          const code = catalog.canonical(rawCode), question = code && catalog.byCode[code];
+          if (!question || seenQuestion[question.id]) return;
+          if (subjectLabel && (!Array.isArray(question.examTypes) || question.examTypes.indexOf(subjectLabel) < 0)) return;
+          const path = v2PathsForQuestion(question, list)[0] || [];
+          if (!path.length) return;
+          const item = v2Summary(question, list, path, []);
+          item.importCategoryId = item.categoryId;
+          seenQuestion[question.id] = true;
+          registerPath(path);
+          // 将该题放入沿目录路径的每一个祖先节点，方便按节点快速取题。
+          for (let depth = 1; depth <= path.length; depth += 1) {
+            const prefix = path.slice(0, depth).join('\u001f');
+            let id = v2PathId(path.slice(0, depth));
+            while (pathById[id] && pathById[id] !== prefix) id += 1;
+            if (!byCategory[id]) byCategory[id] = [];
+            byCategory[id].push(item);
+          }
+        });
+      });
+      const cacheKey = scope + '|' + subject;
+      v2WorkspaceIndexes.set(cacheKey, { byCategory: byCategory, createdAt: Date.now() });
+      while (v2WorkspaceIndexes.size > 6) v2WorkspaceIndexes.delete(v2WorkspaceIndexes.keys().next().value);
+      return records;
+    });
+  }
+
+  function v2QuestionPage(categoryId, page, rawScope, rawSubject, controller, check) {
+    const category = positiveInteger(categoryId, '分类 ID'), number = positiveInteger(page, '页码');
+    if (number > 10000) return Promise.reject(new Error('页码超出范围'));
+    const scope = questionScope(rawScope), subject = examSubject(rawSubject), cacheKey = scope + '|' + subject;
+    function slice() {
+      const index = v2WorkspaceIndexes.get(cacheKey);
+      const items = (index && index.byCategory[category]) || [];
+      const pageItems = items.slice((number - 1) * PAGE_SIZE, number * PAGE_SIZE);
+      return { categoryId: category, page: number, pageSize: PAGE_SIZE, total: items.length, questions: pageItems };
+    }
+    if (v2WorkspaceIndexes.has(cacheKey)) return Promise.resolve(slice());
+    return v2CategoryRecords(scope, subject, controller, check).then(slice);
+  }
+
+  const V2_LIST_CATEGORIES = ['official', 'community', 'past-exam', 'mock'];
+  const v2ListWorkspaceIndexes = new Map();
+
+  function v2ListCategory(value) {
+    const category = String(value || 'official');
+    if (V2_LIST_CATEGORIES.indexOf(category) < 0) throw new Error('题单分类无效，请重新选择');
+    return category;
+  }
+
+  function v2MatchesListCategory(list, category) {
+    if (category === 'official') return list.category === '官方题单' || (!list.category && list.kind === 'curated' && !list.communityAuthor);
+    if (category === 'community') return list.category === '社区精选' || (!list.category && list.kind === 'curated' && Boolean(list.communityAuthor));
+    if (category === 'past-exam') return list.kind === 'past-exam';
+    return list.kind === 'mock';
+  }
+
+  // 与网站一致按「官方题单 / 社区精选 / 历年真题 / 模拟套卷」分类，顶层节点为网站题单原名。
+  function v2WorkspaceCategories(rawCategory, rawSubject, controller, check) {
+    const category = v2ListCategory(rawCategory), subject = examSubject(rawSubject), subjectLabel = V2_SUBJECT_LABEL[subject];
+    return Promise.all([v2LoadCatalog(controller, check), v2LoadLists(controller, check)]).then(function (values) {
+      const catalog = values[0], lists = values[1];
+      const records = [], byCategory = Object.create(null);
+      let nextTreeId = 1;
+      const selectedLists = lists.items.filter(function (list) {
+        if (!v2MatchesListCategory(list, category)) return false;
+        // 真题与套卷自身带有考试类型，先按卷别筛选再按题目考试类型筛选。
+        if (subjectLabel && category !== 'official' && category !== 'community'
+          && Array.isArray(list.examTypes) && list.examTypes.length && list.examTypes.indexOf(subjectLabel) < 0) return false;
+        return true;
+      });
+      selectedLists.forEach(function (list) {
+        const listTreeId = nextTreeId++;
+        records.push([listTreeId, 0, list.name]);
+        const nodeIdByKey = Object.create(null);
+        nodeIdByKey[list.name] = listTreeId;
+        const seenInList = Object.create(null);
+        (list.questionIds || []).forEach(function (rawCode) {
+          const code = catalog.canonical(rawCode), question = code && catalog.byCode[code];
+          if (!question || seenInList[question.id]) return;
+          if (subjectLabel && Array.isArray(question.examTypes) && question.examTypes.length && question.examTypes.indexOf(subjectLabel) < 0) return;
+          seenInList[question.id] = true;
+          // 只有带目录数据的题单（官方题单/社区精选）展开目录树；真题与套卷直接挂在卷名节点下。
+          const hasDirectory = Boolean(list.directoryByQuestionId && Object.keys(list.directoryByQuestionId).length);
+          const dirPath = hasDirectory ? (v2PathsForQuestion(question, list)[0] || []) : [];
+          const mnPath = [list.name].concat(dirPath);
+          const item = v2Summary(question, list, mnPath, []);
+          item.importCategoryId = listTreeId;
+          let parentTreeId = listTreeId;
+          // 目录中间节点按需建入树中，题目挂到最深目录节点下，同时汇总到各级祖先。
+          const chain = [listTreeId];
+          for (let depth = 1; depth <= dirPath.length; depth += 1) {
+            const key = [list.name].concat(dirPath.slice(0, depth)).join('\u001f');
+            let treeId = nodeIdByKey[key];
+            if (!treeId) {
+              treeId = nextTreeId++;
+              nodeIdByKey[key] = treeId;
+              records.push([treeId, parentTreeId, dirPath[depth - 1]]);
+            }
+            parentTreeId = treeId;
+            chain.push(treeId);
+          }
+          chain.forEach(function (treeId) {
+            if (!byCategory[treeId]) byCategory[treeId] = [];
+            byCategory[treeId].push(item);
+          });
+        });
+      });
+      const cacheKey = category + '|' + subject;
+      v2ListWorkspaceIndexes.set(cacheKey, { byCategory: byCategory, createdAt: Date.now() });
+      while (v2ListWorkspaceIndexes.size > 8) v2ListWorkspaceIndexes.delete(v2ListWorkspaceIndexes.keys().next().value);
+      return { records: records, listCategory: category, examSubject: subject, v2: true };
+    });
+  }
+
+  function v2WorkspaceQuestionPage(categoryId, page, rawCategory, rawSubject, controller, check) {
+    const categoryNodeId = positiveInteger(categoryId, '分类 ID'), number = positiveInteger(page, '页码');
+    if (number > 10000) return Promise.reject(new Error('页码超出范围'));
+    const category = v2ListCategory(rawCategory), subject = examSubject(rawSubject), cacheKey = category + '|' + subject;
+    function slice() {
+      const index = v2ListWorkspaceIndexes.get(cacheKey);
+      const items = (index && index.byCategory[categoryNodeId]) || [];
+      return { categoryId: categoryNodeId, page: number, pageSize: PAGE_SIZE, total: items.length,
+        questions: items.slice((number - 1) * PAGE_SIZE, number * PAGE_SIZE) };
+    }
+    if (v2ListWorkspaceIndexes.has(cacheKey)) return Promise.resolve(slice());
+    return v2WorkspaceCategories(category, subject, controller, check).then(slice);
+  }
+
+  return { homeListSelection, questionPage, practiceQuestionPage, questionDetail, positiveInteger, questionScope, examSubject, categoryRecords, questionListDirectory, questionNavigationInfo, questionListPosition, summary,
+    v2LoadCatalog: v2LoadCatalog, v2LoadLists: v2LoadLists, v2ListQuestions: v2ListQuestions, v2QuestionDetail: v2QuestionDetail,
+    v2PathId: v2PathId, v2RecordsForPaths: v2RecordsForPaths, v2PathsForQuestion: v2PathsForQuestion,
+    v2NormalizePath: v2NormalizePath, v2Summary: v2Summary, v2AnswerText: v2AnswerText,
+    v2CategoryRecords: v2CategoryRecords, v2QuestionPage: v2QuestionPage,
+    v2WorkspaceCategories: v2WorkspaceCategories, v2WorkspaceQuestionPage: v2WorkspaceQuestionPage };
 })();

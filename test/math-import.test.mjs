@@ -448,39 +448,17 @@ test("题目工具定位卡片开关同时控制题目页和错题复测网页�
   assert.deepEqual(injected.slice(2), ["retest-true", "practice-true"]);
 });
 
-test("添加笔记开关可操作并保存状态，同时更新题目页和复测页按钮", () => {
+test("不再提供添加笔记开关，题型工具面板仅保留定位与导入设置", () => {
   let methods;
-  const stored = { "cn.marginnote.daguanyuan-bridge.question-tools.add-note-visible": true };
-  const injected = [];
   const context = {
     JSB: { defineClass(name, instanceMethods) { methods = instanceMethods; return { new() { return {}; } }; } },
     NSUserDefaults: { standardUserDefaults() {
-      return {
-        objectForKey(key) { return stored[key]; },
-        setObjectForKey(value, key) { stored[key] = value; },
-      };
+      return { objectForKey() {}, setObjectForKey() {} };
     } },
-    __DAGUANYUAN_RETEST_BRIDGE_GLOBAL__: { script(locate, note) { return `retest-${locate}-${note}`; } },
-    __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__: { practiceScript(locate, note) { return `practice-${locate}-${note}`; } },
     console,
   };
   vm.createContext(context);
   vm.runInContext(panelSource, context);
-  context.self = {
-    noteAddSwitch: { on: true, enabled: true },
-    webView: { evaluateJavaScript(script, callback) { injected.push(script); callback(true, null); } },
-  };
-  methods.toggleNoteAddDisplay({ on: true });
-  assert.equal(context.self.noteAddSwitch.on, true);
-  assert.equal(context.self.noteAddSwitch.enabled, true);
-  assert.deepEqual(injected, ["retest-true-true", "practice-true-true"]);
-  assert.equal(stored["cn.marginnote.daguanyuan-bridge.question-tools.add-note-visible"], true);
-  methods.toggleNoteAddDisplay({ on: false });
-  assert.equal(context.self.noteAddSwitch.on, false);
-  assert.deepEqual(injected.slice(2), ["retest-true-false", "practice-true-false"]);
-  assert.equal(stored["cn.marginnote.daguanyuan-bridge.question-tools.add-note-visible"], false);
-  delete stored["cn.marginnote.daguanyuan-bridge.question-tools.add-note-visible"];
-  methods.toggleWebsiteLocateCards({ on: false });
-  assert.deepEqual(injected.slice(4), ["retest-false-true", "practice-false-true"]);
-  assert.match(panelSource, /noteAddSwitch\.addTargetActionForControlEvents\(controller, "toggleNoteAddDisplay:", 1 << 12\)/);
+  assert.equal(methods.toggleNoteAddDisplay, undefined);
+  assert.doesNotMatch(panelSource, /noteAddSwitch|noteAddTitle|toggleNoteAddDisplay/);
 });

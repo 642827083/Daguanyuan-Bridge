@@ -16,7 +16,6 @@ function runtime(options = {}) {
   const context = {
     console, JSB: { defineClass(name, instanceMethods) { methods = instanceMethods; return {}; } },
     NSUserDefaults: { standardUserDefaults() { return { objectForKey(key) {
-      if (key.endsWith('add-note-visible')) return options.note !== false;
       if (key.endsWith('website-locate-card-visible')) return options.locate !== false;
       return stored.get(key) ?? false;
     }, setObjectForKey(value, key) { stored.set(key, value); } }; } },
@@ -28,18 +27,9 @@ function runtime(options = {}) {
     __DAGUANYUAN_408_IMPORT_GLOBAL__: { resolveQuestion(controller, t) {
       calls.push(['lookup', JSON.parse(JSON.stringify(t))]); return new Promise((yes, no) => { resolve = yes; reject = no; });
     } },
-    __DAGUANYUAN_MATH_IMPORT_GLOBAL__: { focusQuestion(addon, id, provider) {
-      calls.push(['locate', id, provider]);
+    __DAGUANYUAN_MATH_IMPORT_GLOBAL__: { focusQuestion(addon, id, provider, siteVersion) {
+      calls.push(siteVersion === undefined ? ['locate', id, provider] : ['locate', id, provider, siteVersion]);
       if (options.deferLocate) return new Promise((yes, no) => { locateResolve = yes; locateReject = no; });
-    } },
-    __DAGUANYUAN_408_NOTE_PASTE_GLOBAL__: { start(controller, question) {
-      calls.push(['note', JSON.parse(JSON.stringify(question))]);
-      if (options.noImage) return Promise.reject(Error('剪贴板中没有图片'));
-      controller.notePasteOperation = { token: '123-456' }; return Promise.resolve('123-456');
-    } },
-    __DAGUANYUAN_NOTE_PASTE_GLOBAL__: { start(controller, id) {
-      calls.push(['note', id]);
-      controller.notePasteOperation = { token: '123-456' }; return Promise.resolve('123-456');
     } },
   };
   vm.createContext(context);
@@ -53,7 +43,7 @@ function runtime(options = {}) {
   return { panel, calls, messages, scripts, stored, timers, api: context.__DAGUANYUAN_WEB_PANEL_GLOBAL__,
     send(command) { return methods.webViewShouldStartLoadWithRequestNavigationType(panel.webView, { URL: { absoluteString: 'daguanyuanbridge://' + command + '?payload=' + encodeURIComponent(JSON.stringify(target)) } }); },
     complete() { resolve({ ...target, id: 843 }); }, fail() { reject(Error('题目读取失败')); },
-    sendMath(command = 'locate-card') { return methods.webViewShouldStartLoadWithRequestNavigationType(panel.webView, { URL: { absoluteString: 'daguanyuanbridge://' + command + '?id=3356' } }); },
+    sendMath(command = 'locate-card', query = 'id=3356') { return methods.webViewShouldStartLoadWithRequestNavigationType(panel.webView, { URL: { absoluteString: 'daguanyuanbridge://' + command + '?' + query } }); },
     completeLocate(error) { if (error) locateReject(Error(error)); else locateResolve({ noteId: 'target' }); },
   };
 }
@@ -61,10 +51,10 @@ function runtime(options = {}) {
 test('408 原生工具解析题号后定位专属题卡，查询期间阻止重复读取', async () => {
   const run = runtime(); assert.equal(run.send('locate-card'), false);
   assert.equal(run.panel.questionToolBusy, true); assert.deepEqual(run.calls[0], ['lookup', target]);
-  run.send('add-note'); assert.equal(run.calls.length, 1);
+  run.send('locate-card'); assert.equal(run.calls.length, 1);
   run.complete(); await tick();
   assert.equal(run.panel.questionToolBusy, false);
-  assert.deepEqual(run.calls[1], ['locate', 843, '408']);
+  assert.deepEqual(run.calls[1].slice(0, 3), ['locate', 843, '408']);
   assert.match(run.scripts.at(-1), /finishLocate/); assert.equal(run.messages.at(-1), '已定位脑图卡片');
 });
 
@@ -117,7 +107,7 @@ test('未找到题卡、取消或超时时不收起面板，清理锁后可以�
   }
 });
 
-test('408 读取失败、导入锁及添加笔记不收起面板', async () => {
+test('408 读取失败与导入锁不收起面板', async () => {
   const lookup = runtime(); lookup.send('locate-card'); lookup.fail(); await tick();
   assert.equal(lookup.panel.panelVisible, true); assert.equal(lookup.panel.view.hidden, false);
   for (const provider of ['math', '408']) {
@@ -129,45 +119,32 @@ test('408 读取失败、导入锁及添加笔记不收起面板', async () => {
       assert.equal(run.calls.some(c => c[0] === 'hide'), false);
     }
   }
-  const note = runtime(); note.send('add-note'); await tick();
-  note.complete(); await tick();
-  assert.deepEqual(note.calls.map(call => call[0]), ['lookup', 'note']);
-  assert.equal(note.messages.at(-1), '正在添加图片，等待 408 网站保存');
-  assert.equal(note.panel.panelVisible, true); assert.equal(note.panel.view.hidden, false);
 });
 
-test('关闭添加笔记时阻止数学或 408 操作，定位卡片仍受独立开关控制', async () => {
-  for (const provider of ['math', '408']) {
-    const run = runtime({ note: false });
-    if (provider === 'math') {
-      run.panel.currentContentPage = run.panel.activePage = 'math';
-      run.sendMath('add-note');
-    } else run.send('add-note');
-    await tick();
-    assert.equal(run.calls.length, 0);
-    assert.equal(run.panel.questionToolBusy, undefined);
-    assert.equal(run.messages.at(-1), '添加笔记暂不可用');
-    assert.match(run.scripts.at(-1), /finishNotePaste/);
-    assert.equal(run.panel.panelVisible, true);
-  }
+test('定位卡片受独立开关控制，旧笔记开关残留不影响定位', async () => {
+  const run = runtime({ note: false, deferLocate: true }); run.sendMath();
+  await tick(); run.completeLocate();
+  assert.equal(run.calls.filter(call => call[0] === 'locate').length, 1);
   const off = runtime({ locate: false }); off.send('locate-card');
   assert.equal(off.calls.length, 0); assert.match(off.messages.at(-1), /开关/);
 });
 
-test('开启添加笔记时数学和 408 均可添加图片，关闭定位开关不影响添加', async () => {
-  for (const provider of ['math', '408']) {
-    const run = runtime({ note: true, locate: false });
-    if (provider === 'math') {
-      run.panel.currentContentPage = run.panel.activePage = 'math';
-      run.sendMath('add-note');
-    } else {
-      run.send('add-note'); run.complete();
-    }
-    await tick();
-    assert.equal(run.calls.filter(call => call[0] === 'note').length, 1);
-    assert.equal(run.panel.notePasteOperation.token, '123-456');
-    assert.equal(run.panel.panelVisible, true);
-  }
+test('旧 add-note 与 add-note-result 地址不再执行笔记逻辑', async () => {
+  const run = runtime();
+  run.sendMath('add-note'); run.send('add-note'); run.send('add-note-result');
+  await tick();
+  assert.equal(run.calls.some(call => call[0] === 'note' || call[0] === 'lookup' || call[0] === 'locate'), false);
+  assert.equal(run.panel.notePasteOperation, undefined);
+  assert.equal(run.panel.questionToolBusy, undefined);
+});
+
+test('数学 locate-card 读取 version 参数传给 focusQuestion，缺省按 1 处理', async () => {
+  const v2 = runtime(); v2.sendMath('locate-card', 'id=14&version=2'); await tick();
+  const v2Call = v2.calls.find(call => call[0] === 'locate');
+  assert.ok(v2Call); assert.equal(v2Call[1], 14); assert.equal(v2Call[3], 2);
+  const v1 = runtime(); v1.sendMath('locate-card', 'id=14'); await tick();
+  const v1Call = v1.calls.find(call => call[0] === 'locate');
+  assert.ok(v1Call); assert.equal(v1Call[1], 14); assert.equal(v1Call[3], 1);
 });
 
 test('408 定位卡片读取失败时恢复按钮并返回原因', async () => {

@@ -23,10 +23,79 @@
     if (!task || task.token !== token) return 'ok';
     task.abort.abort(); clearTimeout(task.timer); task = null; return 'ok';
   }
+  function allowedModuleURL(value, base) {
+    let target;
+    try { target = new URL(value, base || location.href); } catch (_) { return null; }
+    // 新版网站把构建产物放在 CDN，但仍只允许页面自身与官方 CDN 的构建模块。
+    if (target.protocol !== 'https:' || target.search || target.hash) return null;
+    if (target.origin !== location.origin && target.origin !== 'https://cdn.408os.cn') return null;
+    if (!/^\/assets\/[\w.-]+\.js$/.test(target.pathname)) return null;
+    return target;
+  }
+  function entryModuleURL() {
+    const scripts = [];
+    if (typeof document.querySelectorAll === 'function') {
+      scripts.push(...document.querySelectorAll('script[type="module"][src]'));
+    }
+    if (!scripts.length && typeof document.querySelector === 'function') {
+      const single = document.querySelector('script[type="module"][src]');
+      if (single) scripts.push(single);
+    }
+    if (!scripts.length) throw Error('未找到 408 网站请求模块，请刷新后重试');
+    for (const script of scripts) {
+      const target = script && script.src && allowedModuleURL(script.src, location.href);
+      if (target) return target;
+    }
+    throw Error('408 网站模块地址无效');
+  }
+  function importedRequestAssets(entryText) {
+    // 新版入口把请求客户端改为静态导入的子模块，按具名导入 r/u 定位该模块。
+    const pattern = /\bimport\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
+    const assets = [];
+    let match;
+    while ((match = pattern.exec(entryText)) !== null) {
+      const names = match[1].split(',').map(item => item.trim().split(/\s+as\s+/)[0]);
+      if (names.includes('r') && names.includes('u') && !assets.includes(match[2])) assets.push(match[2]);
+    }
+    return assets;
+  }
+  function valid408Module(module) {
+    return Boolean(module && module.r && typeof module.r.get === 'function' && typeof module.r.post === 'function'
+      && typeof module.u === 'function');
+  }
+  async function load408Module(url, check, signal) {
+    const importModule = Function('url', 'return import(url)');
+    let module = await importModule(url.href);
+    check();
+    if (valid408Module(module)) return module;
+    const response = await fetch(url.href, { credentials: 'omit', redirect: 'error', cache: 'no-store', signal });
+    check();
+    if (!response.ok) throw Error('读取 408 网站模块失败（' + response.status + '），请刷新后重试');
+    const entryText = await response.text();
+    check();
+    const assets = importedRequestAssets(entryText);
+    const userPattern = /(?:^|[^\w.-])(user-[\w-]+\.js)(?![\w.-])/g;
+    let match;
+    while ((match = userPattern.exec(entryText)) !== null) {
+      if (!assets.includes(match[1])) assets.push(match[1]);
+    }
+    for (const asset of assets) {
+      const candidate = allowedModuleURL(asset, url.href);
+      if (!candidate) continue;
+      const loaded = await importModule(candidate.href);
+      check();
+      if (valid408Module(loaded)) return loaded;
+    }
+    throw Error('408 网站请求模块已变化，请刷新后重试');
+  }
   function begin(token, id, mastery, provider = 'math') {
     const loginMessage = provider === '408' ? '请先在插件 408 面板登录 408 网站' : '请先在插件数学面板登录大观园';
     if (location.protocol !== 'https:' || (provider === '408' ? location.hostname !== 'www.408os.cn'
       : provider !== 'math' || !__DAGUANYUAN_MATH_SITE_GLOBAL__.page(location))) throw Error(loginMessage);
+    // 新版数学站已改用本地进度与同步协议，旧的掌握/复测接口已下线。
+    if (provider === 'math' && __DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(location.href) === 2) {
+      throw Error('新版数学网站暂不支持掌握状态同步，请先在网站内标记');
+    }
     if (!/^[\w-]{1,100}$/.test(token) || !Number.isSafeInteger(id) || id < 1
       || !['needs_practice', 'not_known', 'mastered'].includes(mastery)) throw Error('掌握标记参数无效');
     if (task) throw Error('正在同步掌握状态，请稍后再试');
@@ -46,13 +115,10 @@
     async function save408() {
       check();
       // 复用网站请求模块的登录凭据、clientId 与业务错误处理，不向原生层传递凭据。
-      const entry = document.querySelector('script[type="module"][src*="/assets/index-"]');
-      if (!entry) throw Error('未找到 408 网站请求模块，请刷新后重试');
-      const url = new URL(entry.src, location.href);
-      if (url.origin !== location.origin || !/^\/assets\/index-[\w-]+\.js$/.test(url.pathname) || url.search || url.hash) throw Error('408 网站模块地址无效');
-      const module = await Function('url', 'return import(url)')(url.href);
+      const url = entryModuleURL();
+      const module = await load408Module(url, check, request.abort.signal);
       check();
-      const api = module.r, user = typeof module.u === 'function' && module.u();
+      const api = module.r, user = module.u();
       if (!api || typeof api.get !== 'function' || typeof api.post !== 'function' || !user) throw Error('408 网站请求模块已变化，请刷新后重试');
       function checkUser() {
         check();

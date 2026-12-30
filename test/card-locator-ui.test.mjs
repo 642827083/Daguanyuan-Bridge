@@ -88,7 +88,18 @@ test('设置入口位于定位开关下方，保存后即时显示，切页和�
   assert.equal(panel.cardLocationModeValue.text, '定位并聚焦');
   assert.equal(panel.cardLocationModeTitle.superview, panel.questionToolsSettingsSection);
   assert.ok(panel.cardLocationModeButton.frame.y > panel.websiteLocateSwitch.frame.y + panel.websiteLocateSwitch.frame.height);
-  assert.ok(panel.noteAddTitle.frame.y > panel.cardLocationModeButton.frame.y + panel.cardLocationModeButton.frame.height);
+  assert.equal(panel.noteAddTitle, undefined);
+  assert.equal(panel.noteAddSwitch, undefined);
+  assert.equal(panel.questionToolsSettingsSection.frame.height, 554);
+  assert.ok(panel.categoryImportTitle.frame.y > panel.cardLocationModeButton.frame.y + panel.cardLocationModeButton.frame.height);
+  // 原「添加笔记」行下方的设置项整体上移 70pt，行间距保持不变。
+  for (const [key, y] of [
+    ['categoryImportDivider', 188], ['categoryImportTitle', 201], ['categoryImportDescription', 227], ['categoryImportSwitch', 209],
+    ['selectionImportDivider', 258], ['selectionImportTitle', 271], ['selectionImportDescription', 297], ['selectionImportSwitch', 279],
+    ['singleImportDivider', 328], ['singleImportTitle', 341], ['singleImportDescription', 367], ['singleImportSwitch', 349],
+    ['singleImportPositionDivider', 398], ['singleImportPositionTitle', 411], ['singleImportPositionDescription', 437],
+    ['singleImportPositionValue', 421.5], ['singleImportPositionChevron', 415.5], ['singleImportPositionButton', 399],
+  ]) assert.equal(panel[key].frame.y, y, key + ' 的 y 坐标');
   assert.ok(panel.settingsPage.contentSize.height >= panel.questionToolsSettingsSection.frame.y + panel.questionToolsSettingsSection.frame.height);
   assert.equal(panel.singleImportPositionValue.text, '子节点');
   assert.equal(panel.singleImportPositionTitle.superview, panel.questionToolsSettingsSection);

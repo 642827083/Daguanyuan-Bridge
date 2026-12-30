@@ -118,6 +118,11 @@ function createDaguanyuanBridgeAddon(mainPath) {
           return;
         }
         const binding = __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__.bindingForSource(source);
+        // 新版绑定保存了题单地址，重启后无需依赖合成分类编号即可直接打开。
+        if (binding && binding.targetURL && __DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(binding.targetURL) === 2) {
+          __DAGUANYUAN_WEB_PANEL_GLOBAL__.openDaguanyuanCategory(self.panelController, binding.targetURL);
+          return;
+        }
         const result = binding
           ? __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.resultForCategoryId(binding.targetCategoryId)
           : __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.resolve(source.sourcePath);
@@ -150,6 +155,18 @@ function createDaguanyuanBridgeAddon(mainPath) {
         const focused = __DAGUANYUAN_FOCUS_NEXT_CORE_GLOBAL__.navigationNote(self);
         const context = __DAGUANYUAN_FOCUS_NEXT_CORE_GLOBAL__.currentQuestionContext(self, focused);
         const source = context.source;
+        // 新版数学导入卡已保存独立原题地址，优先按 Q 编号直达，不再拼接旧分类练习地址。
+        if (focused && typeof __DAGUANYUAN_MATH_IMPORT_GLOBAL__ !== "undefined"
+          && typeof __DAGUANYUAN_MATH_IMPORT_GLOBAL__.linkedQuestion === "function") {
+          const link = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.linkedQuestion(focused);
+          if (link && link.url && __DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(link.url) === 2
+            && __DAGUANYUAN_MATH_SITE_GLOBAL__.supports(link.url, 'source')) {
+            __DAGUANYUAN_WEB_PANEL_GLOBAL__.openDaguanyuanQuestion(self.panelController, {
+              provider: 'math', url: link.url, questionId: link.id, imported: true,
+            });
+            return;
+          }
+        }
         const binding408 = __DAGUANYUAN_CATEGORY_MAPPING_STORE_GLOBAL__.binding408ForSource(source);
         if (binding408) {
           __DAGUANYUAN_WEB_PANEL_GLOBAL__.open408Question(self.panelController, binding408.targetURL, context.progress.index);

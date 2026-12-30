@@ -22,9 +22,9 @@ var __DAGUANYUAN_PANEL_NAVIGATION_GLOBAL__ = (function () {
     const indicator = new UIView({ x: 0, y: 0, width: 0, height: 0 });
     indicator.backgroundColor = UIColor.colorWithRedGreenBlueAlpha(0.1, 0.36, 0.72, 1);
     controller.mainNavigationIndicator = indicator; navigation.addSubview(indicator);
-    controller.importButton.hidden = true;
-    controller.importButton.enabled = false;
-    controller.mainNavigationButtons = [controller.homeButton, controller.os408Button, controller.settingsButton];
+    controller.importButton.hidden = false;
+    controller.importButton.enabled = true;
+    controller.mainNavigationButtons = [controller.homeButton, controller.os408Button, controller.importButton, controller.settingsButton];
     controller.mainNavigationButtons.forEach(function (view) {
       view.backgroundColor = UIColor.colorWithWhiteAlpha(1, 0);
       view.titleLabel.font = UIFont.boldSystemFontOfSize(14);
@@ -37,7 +37,7 @@ var __DAGUANYUAN_PANEL_NAVIGATION_GLOBAL__ = (function () {
     const indicator = controller.mainNavigationIndicator;
     if (!indicator) return;
     const active = controller.activePage === 'category-manager' ? 'settings' : controller.activePage;
-    const index = Math.max(0, ['math', '408', 'settings'].indexOf(active));
+    const index = Math.max(0, ['math', '408', 'import', 'settings'].indexOf(active));
     const slotWidth = Math.max(0, (controller.mainNavigation.bounds.width - 8) / controller.mainNavigationButtons.length);
     const width = Math.min(24, Math.max(0, slotWidth - 16));
     const height = controller.mainNavigation.bounds.height;

@@ -31,13 +31,16 @@ var __DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__ = (function () {
     if (['all', 'math_1', 'math_2', 'math_3'].indexOf(examSubject) < 0) examSubject = 'all';
     const source = String(defaults.objectForKey(PREFIX + 'source') || 'math');
     const data = { records: [], records408: __DAGUANYUAN_408_CATALOG_DATA__.records,
-      years408: __DAGUANYUAN_408_CATALOG_DATA__.years, source: source === '408' ? '408' : 'math', scope, content, examSubject };
+      years408: __DAGUANYUAN_408_CATALOG_DATA__.years, source: source === '408' ? '408' : 'math', scope, content, examSubject,
+      mathV2: typeof API.v2WorkspaceCategories === 'function' && typeof API.v2WorkspaceQuestionPage === 'function' };
     // 先提供来源和偏好，数学目录随后单独读取，网络失败不阻止切换 408。
     return data;
   }
   function loadCatalog(controller, payload) {
     if (busy(controller)) throw new Error('正在导入题目，请稍后切换筛选');
     const scope = API.questionScope(payload && payload.scope), examSubject = API.examSubject(payload && payload.examSubject);
+    const useV2Math = typeof API.v2WorkspaceCategories === 'function' && typeof API.v2WorkspaceQuestionPage === 'function';
+    const listCategory = payload && payload.listCategory || 'official';
     close(controller);
     const revision = Number(controller.importCatalogRevision || 0) + 1;
     controller.importCatalogRevision = revision;
@@ -45,13 +48,18 @@ var __DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__ = (function () {
     function checkCatalog() {
       if (revision !== controller.importCatalogRevision || controller.activePage !== 'import') throw new Error('分类读取已失效，请重新打开导入页');
     }
-    return API.categoryRecords(scope, examSubject, controller, checkCatalog).then(function (records) {
+    // 新版数学站按网站的题单分类与官方题单目录读取；旧接口仅作兼容回退。
+    const reading = useV2Math ? API.v2WorkspaceCategories(listCategory, examSubject, controller, checkCatalog)
+      : API.categoryRecords(scope, examSubject, controller, checkCatalog).then(function (records) { return { records: records }; });
+    return reading.then(function (records) {
       if (revision !== controller.importCatalogRevision || controller.activePage !== 'import') throw new Error('分类读取已失效，请重新打开导入页');
-      controller.importMathCatalog = { records, scope, examSubject };
+      const rows = Array.isArray(records) ? records : records.records;
+      const resolvedCategory = Array.isArray(records) ? listCategory : (records.listCategory || listCategory);
+      controller.importMathCatalog = { records: rows, scope, examSubject, listCategory: resolvedCategory, v2: useV2Math };
       const defaults = NSUserDefaults.standardUserDefaults();
       defaults.setObjectForKey(scope, PREFIX + 'scope');
       defaults.setObjectForKey(examSubject, PREFIX + 'exam-subject');
-      return { records, scope, examSubject };
+      return { records: rows, scope, examSubject, listCategory: resolvedCategory, v2: useV2Math };
     });
   }
   function busy(controller) {
@@ -100,8 +108,9 @@ var __DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__ = (function () {
     const filtered = controller.importMathCatalog;
     if (!filtered || filtered.scope !== scope || filtered.examSubject !== examSubject) throw new Error('分类筛选已变化，请重新读取');
     const categories = categoriesFor(filtered.records, payload && payload.categoryIds);
-    const session = WRITER.preparedMathSession(controller.addon, filtered.records);
-    const task = { token: token(payload.token), source: 'math', scope, examSubject, session, status: 'loading', cancelled: false, questions: [] };
+    const session = WRITER.preparedMathSession(controller.addon, filtered.records, filtered.v2 ? { siteVersion: 2 } : undefined);
+    const listCategory = filtered.listCategory || (payload && payload.listCategory) || 'official';
+    const task = { token: token(payload.token), source: 'math', scope, examSubject, listCategory, v2Math: Boolean(filtered.v2), session, status: 'loading', cancelled: false, questions: [] };
     close(controller);
     controller.importWorkspaceTask = task;
     logStart(task, 'workspace.read');
@@ -117,7 +126,10 @@ var __DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__ = (function () {
       const categorySeen = new Set();
       function nextPage() {
         check(controller, task);
-        return API.questionPage(categoryId, page, scope, examSubject, controller, function () { check(controller, task); }).then(function (listing) {
+        const listingPromise = task.v2Math
+          ? API.v2WorkspaceQuestionPage(categoryId, page, task.listCategory, examSubject, controller, function () { check(controller, task); })
+          : API.questionPage(categoryId, page, scope, examSubject, controller, function () { check(controller, task); });
+        return listingPromise.then(function (listing) {
           check(controller, task);
           if (total < 0) total = listing.total;
           if (total !== listing.total || Math.ceil(total / listing.pageSize) > 1000) throw new Error('题目数量已变化或超出可读取范围，请刷新');
@@ -323,11 +335,17 @@ var __DAGUANYUAN_IMPORT_WORKSPACE_GLOBAL__ = (function () {
     }
     task.done = Promise.resolve().then(selection).then(function (questions) {
       if (task.source === '408') return write408(controller, task, questions, content, result);
+      if (task.v2Math && typeof task.session.setV2Paths === 'function') {
+        const paths = {};
+        questions.forEach(function (q) { if (Array.isArray(q.categoryPathArray) && q.categoryPathArray.length) paths[q.id] = q.categoryPathArray; });
+        task.session.setV2Paths(paths);
+      }
       function write(offset) {
         check(controller, task);
         if (offset >= questions.length) return Promise.resolve();
         const batch = questions.slice(offset, offset + 20), categories = {};
-        batch.forEach(function (q) { categories[q.id] = q.importCategoryId; });
+        // 新版题卡按各自真实目录路径落位，不按导入页节点强行改写路径。
+        if (!task.v2Math) batch.forEach(function (q) { categories[q.id] = q.importCategoryId; });
         return task.session.importQuestions(batch.map(function (q) { return q.id; }), categories, content, function (progress) {
           if (progress.phase !== 'fetching') return;
           // 写入器的批次结果是计数真源，进度回执失败只停止后续批次。

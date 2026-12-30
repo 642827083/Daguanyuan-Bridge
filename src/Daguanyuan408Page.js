@@ -63,7 +63,8 @@ var __DAGUANYUAN_408_PAGE_GLOBAL__ = (function () {
     function fetchResource(url) {
       var target = new URL(url, category.url);
       if (!/^https?:$/.test(target.protocol)) return Promise.reject(new Error("题目资源地址无效"));
-      return timed(window.fetch(target.href, { credentials: target.origin === startURL.origin ? "include" : "omit" }), "题目资源下载超时").then(function (response) {
+      // 新版同源静态题面会跳转到 CDN；跨域重定向不能携带凭证，否则通配 CORS 会拒绝响应。
+      return timed(window.fetch(target.href, { credentials: "same-origin" }), "题目资源下载超时").then(function (response) {
         if (!response.ok) throw new Error("题目资源下载失败：" + response.status);
         return response;
       });
@@ -627,15 +628,58 @@ var __DAGUANYUAN_408_PAGE_GLOBAL__ = (function () {
       }
       return assets;
     }
+    function allowedModuleURL(value, base) {
+      var target = new URL(value, base || category.url);
+      // 新版网站把构建产物放在 CDN，但仍只允许页面自身与官方 CDN 的构建模块。
+      if (target.origin !== startURL.origin && target.origin !== "https://cdn.408os.cn") return null;
+      if (target.search || target.hash || !/^\/assets\/[\w.-]+\.js$/.test(target.pathname)) return null;
+      return target;
+    }
+    function entryModuleURL() {
+      var scripts = [];
+      if (typeof document.querySelectorAll === "function") {
+        scripts = Array.prototype.slice.call(document.querySelectorAll('script[type="module"][src]'));
+      }
+      if (!scripts.length && typeof document.querySelector === "function") {
+        var single = document.querySelector('script[type="module"][src]');
+        if (single) scripts = [single];
+      }
+      if (!scripts.length) throw new Error("未找到 408 网站请求模块，请刷新后重试");
+      for (var index = 0; index < scripts.length; index += 1) {
+        var target = scripts[index] && scripts[index].src && allowedModuleURL(scripts[index].src, category.url);
+        if (target) return target;
+      }
+      throw new Error("408 网站模块地址无效");
+    }
+    function importedRequestAssets(entryText) {
+      // 新版入口把请求客户端改为静态导入的子模块，按具名导入 r/u 定位该模块。
+      var pattern = /\bimport\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
+      var assets = [];
+      var match;
+      while ((match = pattern.exec(entryText)) !== null) {
+        var names = match[1].split(",").map(function (item) { return item.trim().split(/\s+as\s+/)[0]; });
+        if (names.indexOf("r") >= 0 && names.indexOf("u") >= 0 && assets.indexOf(match[2]) === -1) assets.push(match[2]);
+      }
+      return assets;
+    }
     async function loadModules() {
-      var entry = document.querySelector('script[type="module"][src*="/assets/index-"]');
-      if (!entry) throw new Error("未找到 408 网站请求模块，请刷新后重试");
-      var url = new URL(entry.src, category.url);
-      if (url.origin !== startURL.origin) throw new Error("408 网站模块地址无效");
+      var url = entryModuleURL();
       var module = await importModule(url.href);
-      request = module.r;
-      if (!request || typeof request.get !== "function") throw new Error("408 网站请求模块已变化，请反馈插件适配");
-      var entryText = await (await fetchResource(url.href)).text();
+      var requestModule = module && module.r && typeof module.r.get === "function" ? module : null;
+      var entryText = "";
+      if (!requestModule) {
+        entryText = await (await fetchResource(url.href)).text();
+        var requestAssets = importedRequestAssets(entryText).concat(moduleAssetNames(entryText, 'user'));
+        for (var assetIndex = 0; assetIndex < requestAssets.length && !requestModule; assetIndex += 1) {
+          var requestURL = allowedModuleURL(requestAssets[assetIndex], url.href);
+          if (!requestURL) continue;
+          var loaded = await importModule(requestURL.href);
+          if (loaded && loaded.r && typeof loaded.r.get === "function") requestModule = loaded;
+        }
+      }
+      if (!requestModule) throw new Error("408 网站请求模块已变化，请反馈插件适配");
+      request = requestModule.r;
+      if (!entryText) entryText = await (await fetchResource(url.href)).text();
       if (knowledgeId && !target) {
         var knowledgeAssets = moduleAssetNames(entryText, 'knowledge');
         var knowledgeTree;

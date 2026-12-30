@@ -126,7 +126,7 @@ var __DAGUANYUAN_CARD_LOCATOR_GLOBAL__ = (function () {
       if (!id || seen.has(id)) continue;
       seen.add(id);
       const link = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.linkedQuestion(note);
-      if (link && link.id === operation.questionId && (link.provider || "math") === operation.provider) {
+      if (link && link.id === operation.questionId && (link.provider || "math") === operation.provider && matchesSiteVersion(link, operation.siteVersion)) {
         candidates.push({ noteId: id, notebookId, studySetTitle: String(value(notebook, "title") || "未命名学习集"),
           title: String(value(note, "noteTitle") || "未命名卡片"), path: cardPath(note) });
       }
@@ -144,7 +144,8 @@ var __DAGUANYUAN_CARD_LOCATOR_GLOBAL__ = (function () {
     const actualStudySetId = String(value(note, "notebookId") || candidate.notebookId);
     if (actualStudySetId !== candidate.notebookId) throw new Error("目标卡片已移动到其他学习集，请重新定位");
     const link = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.linkedQuestion(note);
-    if (!link || link.id !== operation.questionId || (link.provider || "math") !== operation.provider) throw new Error("题卡的题目来源已变化，请重新定位");
+    if (!link || link.id !== operation.questionId || (link.provider || "math") !== operation.provider
+      || !matchesSiteVersion(link, operation.siteVersion)) throw new Error("题卡的题目来源已变化，请重新定位");
     return note;
   }
 
@@ -213,10 +214,25 @@ var __DAGUANYUAN_CARD_LOCATOR_GLOBAL__ = (function () {
     return { questionId: operation.questionId, noteId: candidate.noteId, notebookId: candidate.notebookId };
   }
 
-  function locate(addon, questionId, provider) {
+  // 未指定版本时不限制，兼容已有调用；指定版本时只匹配对应的新版 Q 链接或旧版链接。
+  function matchesSiteVersion(link, siteVersion) {
+    if (!siteVersion || !link || (link.provider || 'math') !== 'math') return true;
+    let version = 0;
+    try {
+      if (typeof __DAGUANYUAN_MATH_SITE_GLOBAL__ !== 'undefined') {
+        const address = __DAGUANYUAN_MATH_SITE_GLOBAL__.page(link.url);
+        version = address ? address.version : 0;
+      }
+    } catch (ignored) {}
+    if (!version && typeof link.url === 'string') version = /\/questions\/Q\d+/i.test(link.url) ? 2 : link.url ? 1 : 0;
+    return version === siteVersion;
+  }
+
+  function locate(addon, questionId, provider, siteVersion) {
     if (!addon) return Promise.reject(new Error("插件窗口不可用"));
     if (addon.__daguanyuanCardLocation) return Promise.reject(new Error("正在定位上一张卡片，请稍候"));
-    const operation = { addon, questionId, provider: provider || "math", mode: mode(), database: Database.sharedInstance(),
+    const wantedVersion = Number(siteVersion) === 2 && (provider || "math") !== "408" ? 2 : Number(siteVersion) === 1 && (provider || "math") !== "408" ? 1 : undefined;
+    const operation = { addon, questionId, provider: provider || "math", siteVersion: wantedVersion, mode: mode(), database: Database.sharedInstance(),
       timers: new Set(), waits: new Set(), done: false, selecting: false };
     const result = new Promise(function (resolve, reject) { operation.resolve = resolve; operation.reject = reject; });
     addon.__daguanyuanCardLocation = operation;

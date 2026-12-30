@@ -56,12 +56,15 @@ test('弹窗切题读取新题号，关闭弹窗后旧按钮失效，列表不�
 test('显示开关和重复同步独立生效，来源按钮及网站自身操作保留', () => {
   const run = page(); run.update(true, true); run.changed(); run.changed();
   assert.equal(run.dialog.querySelectorAll(selector).length, 1);
-  assert.equal(run.dialog.querySelector('[data-daguanyuan-practice-add-note]').previousElementSibling, run.dialog.querySelector(selector));
+  // 第二参数不再控制笔记按钮，传入 true 也不生成添加笔记。
+  assert.equal(run.dialog.querySelector('[data-daguanyuan-practice-add-note]'), null);
+  run.dialog.insertAdjacentHTML('beforeend', '<button data-daguanyuan-practice-add-note="4185">添加笔记</button>');
   run.update(false, true);
   assert.equal(run.dialog.querySelector(selector), null);
-  assert.ok(run.dialog.querySelector('[data-daguanyuan-practice-add-note]'));
+  assert.equal(run.dialog.querySelector('[data-daguanyuan-practice-add-note]'), null);
   run.update(true, false);
   assert.equal(run.dialog.querySelector('[data-daguanyuan-practice-add-note]'), null);
+  assert.ok(run.dialog.querySelector(selector));
   assert.ok(run.list.querySelector('button[aria-haspopup="dialog"]'));
   run.window.location = new URL('https://www.cxyonly.fans/math/practice'); run.changed();
   assert.equal(run.document.querySelector(selector), null);

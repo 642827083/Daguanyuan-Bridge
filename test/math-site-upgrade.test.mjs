@@ -50,13 +50,13 @@ for (const [path, focus] of [
   ['/math/practice/categories/345', false],
   ['/math/practice?listId=exam&categoryId=836', true],
   ['/math/practice?scope=core&categoryIds=345', true],
-]) test('新版练题页恢复三个题目按钮和选题导入：' + path, () => {
+]) test('新版练题页恢复两个题目按钮和选题导入：' + path, () => {
   const run = page('https://www.cxyonly.fans' + path, focus);
   const tools = native('DaguanyuanWebsiteBridge').__DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__;
   vm.runInContext(tools.practiceScript(true, true), run.context);
   vm.runInContext(tools.singleImportScript(true), run.context);
   run.flush();
-  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 3);
+  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 2);
   run.document.querySelector('[data-daguanyuan-single-import]').dispatchEvent(new run.context.Event('click', { bubbles: true }));
   const payload = JSON.parse(decodeURIComponent(run.document.querySelector('iframe').src.split('payload=')[1]));
   assert.equal(payload.id, 1214); assert.equal(payload.provider, 'math');
@@ -72,18 +72,17 @@ test('新版题目定位读取题单标识与网址范围，导入上下文保�
   assert.equal(value.scope, 'complete');
 });
 
-test('智能组卷题目显示三个工具，切题后每个按钮使用最新题目 ID，开关独立生效', () => {
+test('智能组卷题目显示两个工具，切题后每个按钮使用最新题目 ID，开关独立生效', () => {
   const run = page('https://www.cxyonly.fans/math/paper?view=practice');
   const tools = native('DaguanyuanWebsiteBridge').__DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__;
   vm.runInContext(tools.practiceScript(true, true), run.context);
   vm.runInContext(tools.singleImportScript(true), run.context); run.flush();
-  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 3);
+  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 2);
   const row = run.document.querySelector('[data-learning-question-id]');
   row.setAttribute('data-learning-question-id', '843');
   run.window.__DAGUANYUAN_QUESTION_TOOLS__.schedule(); run.flush();
   for (const [selector, command] of [
     ['[data-daguanyuan-practice-locate-card]', 'locate-card?id=843'],
-    ['[data-daguanyuan-practice-add-note]', 'add-note?id=843'],
     ['[data-daguanyuan-single-import]', 'import-single?payload=']
   ]) {
     const button = run.document.querySelector(selector);
@@ -96,12 +95,13 @@ test('智能组卷题目显示三个工具，切题后每个按钮使用最新�
     }
     run.document.querySelector('iframe').remove();
     const state = run.window.__DAGUANYUAN_QUESTION_TOOLS__;
-    state.finishLocate(); state.finishNotePaste(); state.finishImport(); run.flush();
+    state.finishLocate(); state.finishImport(); run.flush();
   }
   vm.runInContext(tools.practiceScript(false, true), run.context); run.flush();
-  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 2);
-  vm.runInContext(tools.singleImportScript(false), run.context); run.flush();
+  assert.equal(run.document.querySelector('[data-daguanyuan-practice-locate-card]'), null);
   assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 1);
+  vm.runInContext(tools.singleImportScript(false), run.context); run.flush();
+  assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 0);
   run.window.location = new URL('https://www.cxyonly.fans/math');
   run.window.__DAGUANYUAN_QUESTION_TOOLS__.schedule(); run.flush();
   assert.equal(run.document.querySelectorAll('[data-daguanyuan-question-target]').length, 0);

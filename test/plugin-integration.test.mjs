@@ -241,9 +241,9 @@ test('实际入口等待题单时关闭面板，后续回调不重新唤起面�
 
 test('主导航白底文字在窄宽窗口居中，下划线对齐选中文字，关闭按钮无圆底且保留点击范围', () => {
   const run = runtime(), c = run.controller;
-  assert.deepEqual(Array.from(c.mainNavigationButtons, view => view.title), ['数学', '408', '设置']);
-  assert.deepEqual(Array.from(c.mainNavigationButtons, view => view.action), ['openDaguanyuan:', 'open408:', 'openSettings:']);
-  assert.equal(c.importButton.hidden, true); assert.equal(c.importButton.enabled, false);
+  assert.deepEqual(Array.from(c.mainNavigationButtons, view => view.title), ['数学', '408', '导入', '设置']);
+  assert.deepEqual(Array.from(c.mainNavigationButtons, view => view.action), ['openDaguanyuan:', 'open408:', 'openImport:', 'openSettings:']);
+  assert.equal(c.importButton.hidden, false); assert.equal(c.importButton.enabled, true);
   for (const width of [300, 560, 960, 1300]) {
     c.view.frame = { x: 0, y: 0, width, height: 656 }; run.methods.viewDidLayoutSubviews();
     const nav = c.mainNavigation.frame;
@@ -426,8 +426,13 @@ test('MN Browser 归入题目工具，保留默认值和视频跳转开关，窄
   for(const width of [560,960]){
     c.view.frame={x:0,y:0,width,height:680};run.methods.viewDidLayoutSubviews();
     const section=c.questionToolsSettingsSection.frame;
+    assert.equal(section.height,554);
     assert.equal(c.mnBrowserSwitch.superview,c.questionToolsSettingsSection);
     assert.ok(c.mnBrowserTitle.frame.y>c.singleImportPositionButton.frame.y+c.singleImportPositionButton.frame.height);
+    assert.equal(c.pluginIntegrationDivider.frame.y,476);
+    assert.equal(c.mnBrowserTitle.frame.y,489);
+    assert.equal(c.mnBrowserDescription.frame.y,515);
+    assert.equal(c.mnBrowserSwitch.frame.y,497);
     assert.ok(c.settingsPage.contentSize.height>=section.y+section.height+12);
     for(const key of ['mnBrowserTitle','mnBrowserDescription','mnBrowserSwitch']){
       const frame=c[key].frame;assert.ok(frame.x+frame.width<=section.width);assert.ok(frame.y+frame.height<=section.height);

@@ -24,7 +24,10 @@ import MNBridge from './lib/mnBridge.js';
     const collection = os && url.searchParams.get('mode') === 'collection' && /^[1-9]\d*$/.test(url.searchParams.get('collectionId') || '');
     const category = math || os && !url.searchParams.has('mode') && !url.searchParams.has('collectionId')
       && (/^[1-9]\d*$/.test(url.searchParams.get('knowledgeId') || '') || /^\d{4}$/.test(url.searchParams.get('year') || ''));
-    return { math, route, supported: category || collection, category, paper: os && !url.searchParams.has('knowledgeId') && !collection };
+    const siteVersion = Number(route.siteVersion) || (window.__DAGUANYUAN_MATH_SITE_GLOBAL__ ? window.__DAGUANYUAN_MATH_SITE_GLOBAL__.siteVersion(location.href) : 0);
+    const v2 = siteVersion === 2;
+    return { math: math || v2 && Boolean(route.pageKind), route, siteVersion, supported: category || collection || v2 && Boolean(route.pageKind),
+      category, paper: os && !url.searchParams.has('knowledgeId') && !collection };
   }
   function currentPage(includeSummary = true) {
     const snapshot = window.__DAGUANYUAN_QUESTION_DOM__.read(), provider = snapshot.page.provider;
@@ -41,15 +44,22 @@ import MNBridge from './lib/mnBridge.js';
       questions.push({ id, title: (title || '题目 ' + id).slice(0, 200), summary });
     });
     const current = source();
-    const importContext = provider === 'math' && current.math ? current.route : null;
+    const v2 = current.siteVersion === 2;
+    if (v2 && current.route && window.__DAGUANYUAN_MATH_V2_HELPERS__) {
+      const helpers = window.__DAGUANYUAN_MATH_V2_HELPERS__;
+      current.route.directoryPath = typeof helpers.selectedDirectoryPath === 'function' ? helpers.selectedDirectoryPath() : [];
+      if (!current.route.listId && typeof helpers.activeListId === 'function') current.route.listId = helpers.activeListId();
+    }
+    const importContext = provider === 'math' && current.math && (!v2 || Boolean(current.route.listId)) ? current.route : null;
     if (importContext && !importContext.scope) {
       const control = document.querySelector('.learning-shell__scope-toggle[data-scope]');
       let saved = '';
       try { saved = window.localStorage?.getItem('daguan:question-bank-scope'); } catch (ignored) {}
       importContext.scope = control?.getAttribute('data-scope') || saved || 'complete';
     }
-    return { provider, url: location.href, source: provider === 'math' ? '大观园数学 / 当前分类' : '408 / 当前页面', questions,
-      importContext, fullCategory: provider === '408' && current.supported };
+    return { provider, url: location.href, source: provider === 'math' ? (v2 ? '大观园数学 / 当前页面' : '大观园数学 / 当前分类') : '408 / 当前页面', questions,
+      importContext, fullCategory: provider === '408' && current.supported
+        || v2 && Boolean(importContext) && Array.isArray(current.route.directoryPath) && current.route.directoryPath.length > 0 };
   }
   function pageSnapshot() {
     if (!state.snapshot || state.snapshot.url !== location.href) throw Error('当前页面已切换，请重新打开选题导入');

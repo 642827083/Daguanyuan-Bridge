@@ -24,7 +24,8 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
         ? __DAGUANYUAN_MATH_SITE_GLOBAL__.supports(address, 'tools')
         : provider === '408' && /^\/exercise\/?$/.test(path) && (collection || !search.has('mode') && !search.has('collectionId')
           && /[?&](?:year=\d{4}|knowledgeId=[1-9]\d*)(?:[&#]|$)/.test(address.search || ''));
-      return { provider: provider, supported: supported, retest: retest, url: String(current.href || '') };
+      return { provider: provider, supported: supported, retest: retest, url: String(current.href || ''),
+        siteVersion: mathPage ? mathPage.version : 0 };
     }
     function visible(row) {
       for (var node = row; node; node = node.parentElement || node.parentNode) {
@@ -81,6 +82,60 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
     function read() {
       var page = context(), math = page.provider === 'math', questions = [], seen = [];
       if (!page.provider) return { page: page, questions: questions };
+      // 大观园 2.0 使用带 Q 编号的独立题卡；保留旧预览结构，供旧版页面和内嵌预览继续使用。
+      if (math && page.siteVersion === 2) {
+        var v2Cards = document.querySelectorAll('[data-question-card]');
+        var legacyRows = document.querySelectorAll('[data-learning-question-id], article.question-document[data-question-id], [data-question-preview-loaded]');
+        if (v2Cards.length || !legacyRows.length) {
+          Array.prototype.forEach.call(v2Cards, function (row) {
+            if (row.closest('#dgy-dialog, #dgy-toolbar')) return;
+            var code = String(row.getAttribute('data-question-card') || '');
+            var match = /^Q([1-9]\d*)$/i.exec(code);
+            if (!match) return;
+            var id = Number(match[1]);
+            if (seen.indexOf(row) >= 0) return;
+            seen.push(row);
+            if (!visible(row)) return;
+            // 新题卡没有旧题号属性，使用题目来源标签作为按钮插入位置与标题。
+            var sourceEl = row.querySelector('[data-question-source]');
+            var sourceButton = sourceEl && typeof sourceEl.closest === 'function' ? sourceEl.closest('button') : null;
+            var metadata = sourceButton && sourceButton.parentNode || row.querySelector('[data-card-bar="top"]') || row;
+            var anchor = sourceButton || (metadata.firstElementChild && metadata.firstElementChild.nodeType === 1 ? metadata.firstElementChild : metadata);
+            if (anchor && anchor.parentNode !== metadata) anchor = metadata.firstElementChild || metadata;
+            var target = { provider: 'math', url: __DAGUANYUAN_MATH_SITE_GLOBAL__.questionURL(code, page.url), id: id,
+              questionCode: code, siteVersion: 2 };
+            var title = sourceEl ? String(sourceEl.textContent || '').trim() : '';
+            questions.push({ row: row, id: id, target: target, metadata: metadata, anchor: anchor,
+              title: title || '题目 ' + id, questionCode: code, siteVersion: 2 });
+          });
+          // 单题分屏没有题卡容器，但题干节点仍带当前题目的 Q 编号。
+          if (!questions.length) {
+            var v2Stems = document.querySelectorAll('[data-ai-stem-question]');
+            Array.prototype.forEach.call(v2Stems, function (stem) {
+              if (stem.closest('#dgy-dialog, #dgy-toolbar')) return;
+              var code = String(stem.getAttribute('data-ai-stem-question') || '');
+              var match = /^Q([1-9]\d*)$/i.exec(code);
+              if (!match) return;
+              var id = Number(match[1]);
+              var row = stem.closest('[data-question-card]') || stem.closest('section') || stem.parentElement;
+              if (!row || seen.indexOf(row) >= 0) return;
+              seen.push(row);
+              if (!visible(row)) return;
+              var sourceEl = row.querySelector('[data-question-source]') || document.querySelector('[data-question-source]');
+              var sourceButton = sourceEl && typeof sourceEl.closest === 'function' ? sourceEl.closest('button') : null;
+              var metadata = sourceButton && sourceButton.parentNode || row;
+              var anchor = sourceButton || row.firstElementChild || row;
+              if (anchor && anchor.parentNode !== metadata) anchor = metadata.firstElementChild || metadata;
+              var target = { provider: 'math', url: __DAGUANYUAN_MATH_SITE_GLOBAL__.questionURL(code, page.url), id: id,
+                questionCode: code, siteVersion: 2 };
+              var title = sourceEl ? String(sourceEl.textContent || '').trim() : '';
+              questions.push({ row: row, id: id, target: target, metadata: metadata, anchor: anchor,
+                title: title || '题目 ' + id, questionCode: code, siteVersion: 2 });
+            });
+          }
+          return { page: page, questions: questions };
+        }
+      }
       var popup = math && currentPreview(), preview = popup && popup.question;
       if (popup && popup.active) {
         page.preview = true;
@@ -143,7 +198,7 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
     // 只响应题目、弹窗和分类控件的变化；插件自己刷新文字不会反过来触发整页扫描。
     function observeChanges(callback) {
       var own = '#dgy-toolbar, #dgy-dialog, #dgy-style, [data-daguanyuan-question-target], iframe[src^="daguanyuanbridge:"]';
-      var relevant = '[data-learning-question-id], [data-learning-question-card], article.question-document, [data-question-preview-loaded], [data-retest-question-id], [data-retest-schedule-question-id], .question-card, [role="dialog"], .learning-shell__scope-toggle, [data-chapter-id], .exercise-outline, .exercise-context, .category-selector, nav';
+      var relevant = '[data-learning-question-id], [data-learning-question-card], article.question-document, [data-question-preview-loaded], [data-retest-question-id], [data-retest-schedule-question-id], .question-card, [data-question-card], [data-card-bar], [data-question-source], [data-dir-label], [data-list-breadcrumbs], [role="dialog"], .learning-shell__scope-toggle, [data-chapter-id], .exercise-outline, .exercise-context, .category-selector, nav';
       var address = String((window.location || location).href || '');
       function element(node) { return node && (node.nodeType === 1 ? node : node.parentElement); }
       function owned(node) { var item = element(node); return Boolean(item && item.closest && item.closest(own)); }
@@ -172,6 +227,7 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
       observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true,
         attributeFilter: ['data-learning-question-id', 'data-learning-question-card', 'data-question-id', 'data-question-preview-loaded',
           'data-question-source', 'data-question-category-paths', 'data-retest-question-id', 'data-retest-schedule-question-id',
+          'data-question-card', 'data-question-chapter', 'data-dir-label', 'data-full-path', 'aria-selected',
           'data-scope', 'data-chapter-id', 'aria-current', 'aria-pressed', 'aria-checked', 'aria-hidden', 'aria-labelledby',
           'role', 'hidden', 'inert', 'class', 'style'] });
       return observer;
@@ -183,14 +239,82 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
   function mathContextScript() {
     return __DAGUANYUAN_MATH_SITE_GLOBAL__.pageScript()
       + (typeof __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__ === 'undefined' ? ''
-        : 'window.__DAGUANYUAN_MATH_IMPORT_ROUTE__=' + __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.importContextFromURL.toString() + ';');
+        : 'window.__DAGUANYUAN_MATH_IMPORT_ROUTE__=' + __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.importContextFromURL.toString() + ';')
+      + '(' + mathV2Helpers.toString() + ')();';
   }
   function questionDOMScript() { return mathContextScript() + '(' + questionDOMPageScript.toString() + ')();'; }
+  // 供题单页、练习页与导入/绑定上下文共用的新版页面读取方法。
+  function mathV2Helpers() {
+    function selectedDirectoryPath() {
+      var activeLink = document.querySelector('a[href^="/lists/"][aria-current="page"], a[href^="/lists/"][data-active="true"]');
+      var activeName = activeLink ? String(activeLink.textContent || '').trim() : '';
+      function splitNames(text) {
+        var parts = String(text || '').split(' / ').map(function (part) { return part.trim(); }).filter(Boolean);
+        if (parts.length > 1 && activeName && parts[0] === activeName) parts.shift();
+        return parts;
+      }
+      var buttons = document.querySelectorAll('button[aria-label]');
+      for (var index = 0; index < buttons.length; index += 1) {
+        var label = String(buttons[index].getAttribute('aria-label') || '');
+        var match = /^(.*?)，(?:展开目录|打开题目列表与章节目录)$/.exec(label);
+        if (match && match[1]) {
+          var path = splitNames(match[1]);
+          if (path.length) return path;
+        }
+      }
+      // 单题分屏头部的目录按钮会带完整路径；侧栏目录节点也保留 data-full-path。
+      var fullPathButtons = document.querySelectorAll('button[data-full-path]');
+      for (var fullIndex = 0; fullIndex < fullPathButtons.length; fullIndex += 1) {
+        if (fullPathButtons[fullIndex].getAttribute('aria-current') !== 'true'
+          && fullPathButtons[fullIndex].getAttribute('aria-expanded') !== 'true') continue;
+        var fullPath = splitNames(fullPathButtons[fullIndex].getAttribute('data-full-path'));
+        if (fullPath.length) return fullPath;
+      }
+      var selected = document.querySelector('[role="treeitem"][aria-selected="true"]');
+      if (selected) {
+        var labels = Array.prototype.map.call(selected.querySelectorAll('[data-dir-label]'), function (item) { return String(item.textContent || '').trim(); }).filter(Boolean);
+        if (labels.length) return labels;
+        var labelledBy = String(selected.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        for (var labelIndex = 0; labelIndex < labelledBy.length; labelIndex += 1) {
+          var labelNode = document.getElementById(labelledBy[labelIndex]);
+          if (!labelNode) continue;
+          var text = String(labelNode.textContent || '').trim();
+          if (text) return text.split(/\s*\/\s*|\u0000/).map(function (part) { return part.trim(); }).filter(Boolean);
+        }
+      }
+      return [];
+    }
+    function queryParameter(search, name) {
+      var source = String(search || '').replace(/^\?/, '').split('&');
+      for (var index = 0; index < source.length; index += 1) {
+        var pair = source[index].split('=');
+        try { if (decodeURIComponent(pair[0]) === name) return decodeURIComponent((pair[1] || '').replace(/\+/g, ' ')); } catch (ignored) {}
+      }
+      return '';
+    }
+    function activeListId() {
+      var path = String((window.location || location).pathname || '');
+      var match = /^\/lists\/([^/]+)\/?$/.exec(path);
+      if (match) { try { return decodeURIComponent(match[1]); } catch (ignored) { return match[1]; } }
+      var query = queryParameter((window.location || location).search, 'listId');
+      if (query) return query;
+      var anchors = document.querySelectorAll('a[href^="/lists/"]');
+      for (var index = 0; index < anchors.length; index += 1) {
+        if (anchors[index].getAttribute('aria-current') !== 'page' && anchors[index].getAttribute('data-active') !== 'true') continue;
+        var href = String(anchors[index].getAttribute('href') || '').split(/[?#]/)[0];
+        var found = /^\/lists\/([^/]+)$/.exec(href);
+        if (found) { try { return decodeURIComponent(found[1]); } catch (ignored) { return found[1]; } }
+      }
+      return '';
+    }
+    window.__DAGUANYUAN_MATH_V2_HELPERS__ = { selectedDirectoryPath: selectedDirectoryPath, activeListId: activeListId, queryParameter: queryParameter };
+  }
 
-  // 此函数只在网站 WebView 内运行，三个工具共用排列逻辑，避免观察器相互移动按钮。
+  // 此函数只在网站 WebView 内运行，题目工具共用排列逻辑，避免观察器相互移动按钮。
+  // 已移除添加笔记功能；参数保留兼容，但不再渲染笔记按钮。
   function questionToolsPageScript(locateEnabled, noteEnabled, singleEnabled) {
     var state = window.__DAGUANYUAN_QUESTION_TOOLS__;
-    if (!state || state.version !== 10) {
+    if (!state || state.version !== 11) {
       if (state) {
         if (state.observer && typeof state.observer.disconnect === 'function') state.observer.disconnect();
         if (typeof window.removeEventListener === 'function') window.removeEventListener('popstate', state.schedule);
@@ -204,7 +328,7 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
       }
       var legacy = document.querySelectorAll('[data-daguanyuan-locate-card], [data-daguanyuan-retest-add-note]');
       for (var l = 0; l < legacy.length; l += 1) if (legacy[l].parentNode) legacy[l].parentNode.removeChild(legacy[l]);
-      state = { version: 10, enabled: false, noteEnabled: false, singleEnabled: false, busy: false, noteBusy: false, locateBusy: false, timer: null };
+      state = { version: 11, enabled: false, singleEnabled: false, busy: false, locateBusy: false, timer: null };
       window.__DAGUANYUAN_QUESTION_TOOLS__ = state;
       window.__DAGUANYUAN_PRACTICE_CARD_BUTTONS__ = state;
       window.__DAGUANYUAN_SINGLE_IMPORT_BUTTONS__ = state;
@@ -217,6 +341,11 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
       }
       function sync() {
         state.timer = null;
+        // 清理旧版本注入在页面上的「添加笔记」按钮。
+        var oldNotes = document.querySelectorAll('[data-daguanyuan-practice-add-note], [data-daguanyuan-408-add-note], [data-daguanyuan-retest-add-note]');
+        for (var noteIndex = 0; noteIndex < oldNotes.length; noteIndex += 1) {
+          if (oldNotes[noteIndex].parentNode) oldNotes[noteIndex].parentNode.removeChild(oldNotes[noteIndex]);
+        }
         var snapshot = window.__DAGUANYUAN_QUESTION_DOM__.read();
         var math = snapshot.page.provider === 'math', retest = snapshot.page.retest;
         if (!snapshot.page.supported) {
@@ -233,7 +362,6 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
           if (!metadata || !anchor) { removeButtons(row); continue; }
           var specs = [
             { key: math ? 'data-daguanyuan-practice-locate-card' : 'data-daguanyuan-408-locate-card', text: '定位卡片', command: 'locate-card', show: state.enabled, busy: state.locateBusy },
-            { key: math ? 'data-daguanyuan-practice-add-note' : 'data-daguanyuan-408-add-note', text: '添加笔记', command: 'add-note', show: state.noteEnabled, busy: state.noteBusy },
             { key: 'data-daguanyuan-single-import', text: '导入本题', command: 'import-single', show: state.singleEnabled && !retest, busy: state.busy }
           ];
           specs.forEach(function (spec) {
@@ -244,14 +372,16 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
               button.type = 'button';
               button.addEventListener('click', function (event) {
                 event.preventDefault(); event.stopPropagation();
-                if (state[spec.command === 'import-single' ? 'busy' : spec.command === 'add-note' ? 'noteBusy' : 'locateBusy']) return;
+                if (state[spec.command === 'import-single' ? 'busy' : 'locateBusy']) return;
                 sync();
                 if (!this.parentNode || typeof document.documentElement.contains === 'function' && !document.documentElement.contains(this)) return;
                 var clicked = JSON.parse(this.getAttribute('data-daguanyuan-question-target'));
-                state[spec.command === 'import-single' ? 'busy' : spec.command === 'add-note' ? 'noteBusy' : 'locateBusy'] = true;
+                state[spec.command === 'import-single' ? 'busy' : 'locateBusy'] = true;
                 sync();
+                // 数学定位卡片携带版本号，避免新旧同数字 ID 的卡片互相干扰。
                 sendCommand(spec.command + (clicked.provider === 'math' && spec.command !== 'import-single'
-                  ? '?id=' + encodeURIComponent(clicked.id) : '?payload=' + encodeURIComponent(JSON.stringify(clicked))));
+                  ? '?id=' + encodeURIComponent(clicked.id) + (Number(clicked.siteVersion) === 2 ? '&version=2' : '')
+                  : '?payload=' + encodeURIComponent(JSON.stringify(clicked))));
               }, true);
             }
             var payload = JSON.stringify(target);
@@ -263,7 +393,7 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
               button.style.cssText = style;
               button.setAttribute('data-daguanyuan-tool-style', 'outline-v1');
             }
-            var title = spec.busy ? spec.command === 'import-single' ? '导入中…' : spec.command === 'add-note' ? '添加中…' : '定位中…' : spec.text;
+            var title = spec.busy ? spec.command === 'import-single' ? '导入中…' : '定位中…' : spec.text;
             if (button.textContent !== title) button.textContent = title;
             button.disabled = Boolean(spec.busy);
             if (button.parentNode !== metadata || button.previousElementSibling !== anchor) metadata.insertBefore(button, anchor.nextSibling);
@@ -276,13 +406,11 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
       }
       state.schedule = function () { if (state.timer !== null) return; state.timer = window.setTimeout(sync, 80); };
       state.finishImport = function () { state.busy = false; state.schedule(); };
-      state.finishNotePaste = function () { state.noteBusy = false; state.schedule(); };
       state.finishLocate = function () { state.locateBusy = false; state.schedule(); };
       state.observer = window.__DAGUANYUAN_QUESTION_DOM__.observeChanges(state.schedule);
       window.addEventListener('popstate', state.schedule);
     }
     if (locateEnabled !== null) state.enabled = locateEnabled;
-    if (noteEnabled !== null) state.noteEnabled = noteEnabled;
     if (singleEnabled !== null) state.singleEnabled = singleEnabled;
     state.schedule();
     return true;
@@ -353,6 +481,27 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
   function readImportContext() {
     var query = new URLSearchParams(window.location.search || '');
     var route = window.__DAGUANYUAN_MATH_IMPORT_ROUTE__ ? window.__DAGUANYUAN_MATH_IMPORT_ROUTE__(window.location.href) : {};
+    var sitePage = __DAGUANYUAN_MATH_SITE_GLOBAL__.page(window.location.href);
+    if (sitePage && sitePage.version === 2) {
+      var helpers = window.__DAGUANYUAN_MATH_V2_HELPERS__ || {};
+      var directoryPath = typeof helpers.selectedDirectoryPath === 'function' ? helpers.selectedDirectoryPath() : [];
+      var listId = route.listId || query.get('listId') || (typeof helpers.activeListId === 'function' ? helpers.activeListId() : '');
+      return JSON.stringify({
+        url: String(window.location.href || ''),
+        siteVersion: 2,
+        scope: route.scope || 'complete',
+        examSubject: route.examSubject || 'all',
+        categoryId: 0,
+        conceptId: 0,
+        listId: listId || '',
+        listRevision: Number(route.listRevision) || 0,
+        directoryPath: directoryPath,
+        mode: route.mode || '',
+        pageKind: route.pageKind || '',
+        questionCode: route.questionCode || '',
+        selection: { listId: listId || '', listRevision: Number(route.listRevision) || 0 },
+      });
+    }
     var scopeControl = document.querySelector(".learning-shell__scope-toggle[data-scope]");
     var scope = route.scope || query.get('scope') || (scopeControl ? String(scopeControl.getAttribute("data-scope") || "") : "");
     if (!scope && query.get('listId')) scope = 'complete';
@@ -378,11 +527,17 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
   function readNavigationContext() {
     var address = new URL(window.location.href), query = address.searchParams;
     var route = window.__DAGUANYUAN_MATH_IMPORT_ROUTE__(address.href);
+    var sitePage = __DAGUANYUAN_MATH_SITE_GLOBAL__.page(address.href);
+    var siteVersion = sitePage ? sitePage.version : 1;
     var listId = route.listId || '', revision = route.listRevision || '', ambiguousLinks = false;
     var linkedScope = '', linkedSubject = '';
     var detail = address.pathname.match(/^\/(?:math\/)?lists\/([^/]+)\/?$/);
     if (!listId && detail && detail[1] !== 'market' && detail[1] !== 'new') {
       listId = decodeURIComponent(detail[1]); revision = query.get('revision') || '';
+    }
+    if (siteVersion === 2 && !listId) {
+      var helpers = window.__DAGUANYUAN_MATH_V2_HELPERS__ || {};
+      listId = typeof helpers.activeListId === 'function' ? helpers.activeListId() : '';
     }
     function readListLinks(selector) {
       var links = document.querySelectorAll(selector), candidates = [];
@@ -419,7 +574,7 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
     var suffix = listId.match(/-math[-_]([123])$/);
     var subject = query.get('examSubject') || query.get('exam_subject') || linkedSubject || (suffix ? 'math_' + suffix[1] : '')
       || user.math_exam_subject || 'all';
-    var scope = query.get('scope') || linkedScope || 'complete';
+    var scope = query.get('scope') || linkedScope || (siteVersion === 2 && /^core/.test(listId) ? 'core' : 'complete');
     // 传统侧栏没有题单链接；网站按当前单选范围和备考科目确定官方题单。
     if (!listId && !ambiguousLinks && !homeListName) {
       var controls = document.querySelectorAll('.learning-shell__scope-toggle'), scopes = [];
@@ -452,10 +607,16 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
           + (subject === 'all' ? '' : '-' + subject.replace('_', '-'));
       }
     }
+    var directoryPath = [];
+    if (siteVersion === 2) {
+      var v2Helpers = window.__DAGUANYUAN_MATH_V2_HELPERS__ || {};
+      directoryPath = typeof v2Helpers.selectedDirectoryPath === 'function' ? v2Helpers.selectedDirectoryPath() : [];
+    }
     return JSON.stringify({ url: address.href, ownerKey: String(user.id || ''),
       scope: scope, examSubject: subject,
       homeListName: homeListName, homeListId: homeListName ? query.get('filterListId') || '' : '',
-      selection: { listId: listId, listRevision: revision ? (/^[1-9]\d*$/.test(String(revision)) ? Number(revision) : -1) : 0 } });
+      selection: { listId: listId, listRevision: revision ? (/^[1-9]\d*$/.test(String(revision)) ? Number(revision) : -1) : 0 },
+      siteVersion: siteVersion, directoryPath: directoryPath, pageKind: route.pageKind || '', questionCode: route.questionCode || '' });
   }
 
   function navigationContextScript() {
@@ -467,6 +628,16 @@ var __DAGUANYUAN_WEBSITE_BRIDGE_GLOBAL__ = (function () {
     var address = new URL(current.url);
     if (!__DAGUANYUAN_MATH_SITE_GLOBAL__.supports(current.url, 'binding')) {
       throw new Error('请先打开数学题型练习页面');
+    }
+    if (current.siteVersion === 2) {
+      var helpers = window.__DAGUANYUAN_MATH_V2_HELPERS__ || {};
+      var directoryPath = current.directoryPath && current.directoryPath.length ? current.directoryPath
+        : (typeof helpers.selectedDirectoryPath === 'function' ? helpers.selectedDirectoryPath() : []);
+      if (!directoryPath.length) throw new Error('请先在新版题单目录中选择一个具体分类，再点击“绑定分类”');
+      current.directoryPath = directoryPath;
+      current.categoryPath = directoryPath;
+      current.categoryId = 0;
+      return JSON.stringify(current);
     }
     var route = window.__DAGUANYUAN_MATH_IMPORT_ROUTE__(current.url);
     var selected = document.querySelectorAll('[data-chapter-id][aria-current="page"], [data-chapter-id][aria-pressed="true"]');

@@ -8,12 +8,32 @@ var __DAGUANYUAN_MATH_SELECTION_GLOBAL__ = (function () {
       seen.add(question.id);
       return { id: question.id, title: String(question.title || '题目 ' + question.id).slice(0, 200), summary: String(question.summary || '').slice(0, 180) };
     });
-    const session = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.preparedMathSession(addon);
     const context = page.importContext;
-    const fullCategory = Boolean(context && (context.categoryId || context.conceptId));
+    const v2 = Boolean(context && Number(context.siteVersion) === 2);
+    const session = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.preparedMathSession(addon, null,
+      v2 ? { siteVersion: 2, listId: context.listId || '', directoryPath: context.directoryPath || [] } : undefined);
+    // 新版只有选中具体题单目录后才按目录整类读取；未选目录时安全退回当前已加载题卡。
+    const fullCategory = v2 ? Boolean(context.listId && Array.isArray(context.directoryPath) && context.directoryPath.length)
+      : Boolean(context && (context.categoryId || context.conceptId));
     const result = { total: questions.length, createdCount: 0, answerAddedCount: 0, skippedCount: 0, failed: [] };
     function check() { if (confirmation.check) confirmation.check(); session.check(); }
     function readCategory() {
+      if (v2) {
+        return __DAGUANYUAN_MATH_API_GLOBAL__.v2ListQuestions(context.listId, context.directoryPath, addon.panelController, check).then(function (listing) {
+          check();
+          if (!listing) {
+            // 个人题单与收藏只保存在新版页面本地，无法公开读取整份名单；退回当前已加载题目。
+            if (categoryOnly) throw new Error('新版个人题单或收藏暂不支持整类导入，请使用“选题导入”');
+            if (progress) progress({ phase: 'listing', processed: questions.length, total: questions.length });
+            return questions;
+          }
+          const loaded = listing.questions.map(function (question) {
+            return { id: question.id, title: question.source || '题目 ' + question.id, summary: question.stem || '' };
+          });
+          if (progress) progress({ phase: 'listing', processed: loaded.length, total: listing.total });
+          return loaded;
+        });
+      }
       const loaded = [], seenIds = new Set(); let total = -1;
       function next(pageNumber) {
         check();
@@ -37,15 +57,18 @@ var __DAGUANYUAN_MATH_SELECTION_GLOBAL__ = (function () {
     }).then(function (loaded) {
       questions = loaded; result.total = questions.length;
       if (!questions.length) return false;
-      check(); return confirmation({ source: fullCategory ? '大观园数学 / 当前分类' : '大观园数学 / 当前页面', target: session.targetTitle, questions: questions });
+      check(); return confirmation({ source: v2 ? (fullCategory ? '大观园数学 / 当前题单分类' : '大观园数学 / 当前页面') : (fullCategory ? '大观园数学 / 当前分类' : '大观园数学 / 当前页面'), target: session.targetTitle, questions: questions });
     }).then(function (accepted) {
       if (accepted === false) { result.cancelled = true; return result; }
       check();
       const selected = __DAGUANYUAN_MATH_IMPORT_GLOBAL__.selectQuestions(questions, accepted);
       result.total = selected.length;
       // 页面只提供当前题目编号；分类和正文在确认后按各题真实详情读取。
-      return __DAGUANYUAN_MATH_API_GLOBAL__.categoryRecords('complete', 'all', addon.panelController, check).then(function (records) {
+      const prepareRoutes = v2 ? Promise.resolve(true) : __DAGUANYUAN_MATH_API_GLOBAL__.categoryRecords('complete', 'all', addon.panelController, check).then(function (records) {
         check(); __DAGUANYUAN_CATEGORY_ROUTES_GLOBAL__.replaceCatalog({ records: records, updatedAt: new Date().toISOString().slice(0, 10) });
+        return true;
+      });
+      return prepareRoutes.then(function () {
         function write(offset) {
           check(); if (offset >= selected.length) return result;
           const batch = selected.slice(offset, offset + 20);
